@@ -407,16 +407,6 @@ const EPC = (() => {
     let tm0; try { tm0 = localStorage.getItem(TK) || 'oscuro'; } catch (e) { tm0 = 'oscuro'; } tema(tm0);
     const tb = document.createElement('button'); tb.id = 'epcTema'; tb.type = 'button'; tb.className = 'mx-tema'; tb.title = tr2('Modo claro / oscuro', 'Light / dark mode'); $('#epcCestaBtn').before(tb); tema(tm0);
     tb.addEventListener('click', () => { const t = ov().classList.contains('mx-oscuro') ? 'claro' : 'oscuro'; try { localStorage.setItem(TK, t); } catch (e) {} tema(t); });
-    // Despiece Scania exacto por chasis (EuroMulti, en el servidor de Eurotruck). Solo se ve con sesión;
-    // EuroMulti pide además su propio usuario y solo deja entrar a los que Alberto agrega.
-    const EUROMULTI = 'https://samboy2.tail0ccce7.ts.net:8443/';
-    const dm = document.createElement('button'); dm.type = 'button'; dm.id = 'epcEuroMulti'; dm.className = 'mx-cesta mx-euromulti';
-    dm.title = tr2('Despiece Scania exacto de este chasis (solo personal autorizado)', 'Exact Scania parts breakdown for this chassis (authorized staff only)');
-    dm.innerHTML = '🔧 <span>' + tr2('Despiece Scania', 'Scania breakdown') + '</span>';
-    const verDm = () => { dm.style.display = (typeof currentUser !== 'undefined' && currentUser) ? '' : 'none'; }; verDm(); setInterval(verDm, 3000);
-    $('#epcCestaBtn').before(dm);
-    dm.addEventListener('click', () => { const v = leerVIN($('#epcVin').value || ''); const ch = (v && (v.vin || v.chasis)) || '';
-      window.open(EUROMULTI + (ch ? '?ch=' + encodeURIComponent(ch) : ''), '_blank', 'noopener'); });
     const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.id = 'epcLamFile'; fi.hidden = true; ov().appendChild(fi);
     fi.addEventListener('change', () => { if (fi.files[0]) nuevaLam(fi.files[0]); });
     let tl; ov().addEventListener('input', e => { if (e.target.id === 'lamQ') { clearTimeout(tl); tl = setTimeout(() => { $('#lamRes').innerHTML = resLam(e.target.value); }, 160); } });
@@ -467,6 +457,13 @@ const EPC = (() => {
 })();
 
 window.EPC = EPC;
+/* "Buscar por chasis (3D)" ahora abre el Despiece Scania de EuroMulti (servidor de Eurotruck, solo usuarios autorizados).
+   El EPC anterior queda en el código, apagado: para volver a él, borra este bloque. */
+(() => {
+  const EUROMULTI = 'https://samboy2.tail0ccce7.ts.net:8443/';
+  EPC.abrir = vin => { const v = leerVIN(String(vin || '')), ch = (v && (v.vin || v.chasis)) || '';
+    window.open(EUROMULTI + (ch ? '?ch=' + encodeURIComponent(ch) : ''), '_blank', 'noopener'); return Promise.resolve(); };
+})();
 
 function tip(el) {
   return info => { if (!info) { el.hidden = true; return; } const r = el.parentElement.getBoundingClientRect();
