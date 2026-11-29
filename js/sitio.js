@@ -462,7 +462,9 @@ window.EPC = EPC;
 (() => {
   const EUROMULTI = 'https://samboy2.tail0ccce7.ts.net:8443/';
   EPC.abrir = vin => { const v = leerVIN(String(vin || '')), ch = (v && (v.vin || v.chasis)) || '';
-    window.open(EUROMULTI + (ch ? '?ch=' + encodeURIComponent(ch) : ''), '_blank', 'noopener'); return Promise.resolve(); };
+    // con sesión abierta en la página, se manda el pase (#t=…, no viaja al servidor en la dirección) para no pedir la clave otra vez
+    let t = ''; try { const sv = typeof srvSettings === 'function' ? srvSettings() : null; if (typeof currentUser !== 'undefined' && currentUser && sv && sv.token) t = sv.token; } catch (e) {}
+    window.open(EUROMULTI + (ch ? '?ch=' + encodeURIComponent(ch) : '') + (t ? '#t=' + encodeURIComponent(t) : ''), '_blank', 'noopener'); return Promise.resolve(); };
 })();
 
 function tip(el) {
