@@ -322,7 +322,14 @@ button{font-family:inherit;}
 .stock-pill.in-stock{color:#8ee9c3;background:rgba(0,207,133,.14);border:1px solid rgba(0,207,133,.45);}
 .stock-pill.low-stock{color:#f7d98b;background:rgba(242,201,76,.13);border:1px solid rgba(242,201,76,.42);}
 .stock-pill.out-stock{color:#ff9aa6;background:rgba(255,86,101,.13);border:1px solid rgba(255,86,101,.4);}
-.stock-location{color:#7b8ba6;font-size:.65rem;}
+.stock-location{font-size:.65rem;display:flex;flex-wrap:wrap;gap:4px;align-items:center;}
+.et-loc-pill{display:inline-flex;align-items:center;gap:0;background:rgba(196,92,0,.10);border:1px solid rgba(196,92,0,.28);border-radius:7px;padding:4px 10px;line-height:1;}
+.et-loc-tramo{font-size:1.15rem;font-weight:700;color:#C45C00;letter-spacing:.5px;line-height:1;}
+.et-loc-sep{width:1px;height:22px;background:rgba(196,92,0,.35);margin:0 8px;border-radius:1px;}
+.et-loc-cuadro-wrap{display:flex;flex-direction:column;gap:1px;}
+.et-loc-cuadro-label{font-size:.6rem;font-weight:600;color:#A05020;text-transform:uppercase;letter-spacing:.5px;line-height:1;}
+.et-loc-cuadro{font-size:.95rem;font-weight:600;color:#C45C00;line-height:1;}
+.et-loc-plain{font-size:.72rem;color:#7b8ba6;background:none;border-color:rgba(91,121,175,.2);}
 .product-footer-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
 .product-footer-row button, .product-footer-row a{display:flex;align-items:center;gap:5px;padding:8px 10px;font:700 .64rem var(--technical);border-radius:4px;cursor:pointer;transition:background .16s;}
 .btn-quote{color:#c1d8ff;background:rgba(45,118,255,.13);border:1px solid rgba(45,118,255,.48);}

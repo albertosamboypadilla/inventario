@@ -64,7 +64,14 @@ button.foto{background:#1e3a5f;color:#dbeafe;min-width:54px;font-size:20px;paddi
 .empty{color:var(--mut);text-align:center;padding:18px 6px;font-size:13.5px}
 .res{display:flex;gap:10px;align-items:center;background:var(--card2);border-radius:12px;padding:8px;cursor:pointer}
 .res .info{flex:1;min-width:0}.res b{display:block;font-size:14px}
-.locline{display:block;margin-top:3px;font-size:13.5px;font-weight:700;color:var(--green)}.locline.none{color:#fca5a5;font-weight:600}
+.locline{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;align-items:center}.locline.none{font-size:12px;color:#fca5a5;font-weight:600}
+.et-loc-pill{display:inline-flex;align-items:center;gap:0;background:rgba(196,92,0,.13);border:1px solid rgba(196,92,0,.32);border-radius:7px;padding:3px 9px;line-height:1}
+.et-loc-tramo{font-size:1.05rem;font-weight:700;color:#C45C00;letter-spacing:.5px;line-height:1}
+.et-loc-sep{width:1px;height:20px;background:rgba(196,92,0,.35);margin:0 7px;border-radius:1px}
+.et-loc-cuadro-wrap{display:flex;flex-direction:column;gap:1px}
+.et-loc-cuadro-label{font-size:.58rem;font-weight:600;color:#A05020;text-transform:uppercase;letter-spacing:.5px;line-height:1}
+.et-loc-cuadro{font-size:.88rem;font-weight:600;color:#C45C00;line-height:1}
+.et-loc-plain{font-size:.72rem;color:#7b8ba6;background:none;border-color:rgba(91,121,175,.2)}
 .locbig{display:flex;align-items:center;gap:12px;margin-top:12px;background:#0f2a22;border:1px solid #1f6f4f;border-radius:14px;padding:12px 14px}
 .locbig>span{font-size:28px}.locbig small{display:block;font-size:10.5px;letter-spacing:.8px;color:#86efac}.locbig b{font-size:20px}
 .locbig .st{margin-left:auto;text-align:right}.locbig.none{background:#2a1515;border-color:#7f1d1d}.locbig.none small{color:#fca5a5}
@@ -371,7 +378,7 @@ function hasLongerCode(code){
   return false;
 }
 function imgOf(p){ if(p && p.img === '__srv__') return cfg.url + '/api/' + APP + '/foto/' + encodeURIComponent(p.ref); if(p && p.img) return p.img; return `https://dieseltechnic.tiny.pictures/0355/${String(p.ref).replace(/\./g,'_')}_0.jpg?format=webp&width=240`; }
-const locLabel = l=>{ if(!l) return 'Pendiente'; const m = /^([^/]+)\/([^/]+)$/.exec(l); return m ? `Tramo ${m[1]} · Estante ${m[2]}` : l; };
+const locLabel = l=>{ if(!l) return 'Pendiente'; const m = /^([^/]+)\/([^/]+)$/.exec(l); return m ? `Tramo ${m[1]} · Cuadro ${m[2]}` : l; };
 const PH = '../img/mascota-rinoceronte.svg';
 
 /* ---------- servidor ---------- */
@@ -905,7 +912,7 @@ document.querySelectorAll('button[data-foto]').forEach(b=> b.onclick = ()=>{ if(
 /* ===================== PDF "Lista de acomodo" (mismo en la PC y en el celular) =====================
    Genera un PDF A4 sin librerías: artículos agrupados y ordenados por ubicación, con casilla ☐ para
    marcar a mano cuando se coloca cada uno. Se usa al Cerrar Entrada de Recepción y de Inventario. */
-function etLocLabel(l){ if(!l) return 'SIN UBICACIÓN'; const m = /^([^/]+)\/([^/]+)$/.exec(l); return m ? `Tramo ${m[1]} · Estante ${m[2]}` : String(l); }
+function etLocLabel(l){ if(!l) return 'SIN UBICACIÓN'; const m = /^([^/]+)\/([^/]+)$/.exec(l); return m ? `Tramo ${m[1]} · Cuadro ${m[2]}` : String(l); }
 function etBuildAcomodoPdf(o){
   // o = {titulo, subtitulo, usuario, fecha (Date), items:[{ref,title,qty,location}]}
   const W = 595.28, H = 841.89, M = 36;
@@ -1067,7 +1074,7 @@ function doSearch(more){
   const head = `<div class="mut" style="margin:2px 4px 8px">${res.length.toLocaleString('es-DO')} artículo(s)${q ? ` para “${esc(q)}”` : ''} · <b style="color:#86efac">${enStock.toLocaleString('es-DO')} en stock</b> (primero)</div>`;
   const shown = res.slice(0, busShown);
   out.innerHTML = res.length ? head + shown.map(p=>{ const n = st.get(p.ref); const cls = n <= 0 ? 's0' : n <= 3 ? 's1' : 's2'; const row = v.inv[p.ref];
-      const loc = isGuest() ? '' : `<span class="locline${row && row.location ? '' : ' none'}">📍 ${esc(row && row.location ? locsLabel(row) : 'Sin ubicación')}</span>`;
+      const loc = isGuest() ? '' : (()=>{ const ls = locsOf(row); if(!ls.length) return `<span class="locline none">Sin ubicación</span>`; return `<span class="locline">${ls.map(l=>{ const m=/^([^/]+)\/([^/]+)$/.exec(l); return m?`<span class="et-loc-pill"><span class="et-loc-tramo">${esc(m[1])}</span><span class="et-loc-sep"></span><span class="et-loc-cuadro-wrap"><span class="et-loc-cuadro-label">Cuadro</span><span class="et-loc-cuadro">${esc(m[2])}</span></span></span>`:`<span class="et-loc-pill et-loc-plain">${esc(l)}</span>`; }).join(' ')}</span>`; })();
       return `<div class="res" data-open="${esc(p.ref)}"><img src="${esc(imgOf(p))}" loading="lazy" onerror="this.src='${PH}'"><div class="info"><b>${esc(p.title)}</b><span class="mut">${esc(p.ref)} · ${esc(p.brand)}</span>${loc}</div><div class="stock ${cls}">${n > 0 ? n : 'Agotado'}<small>${n > 0 ? 'en stock' : ''}</small></div></div>`; }).join('')
       + (res.length > busShown ? `<button class="big" id="busMore">Ver más (${(res.length - busShown).toLocaleString('es-DO')} restantes)</button>` : '')
     : `<div class="empty">Sin resultados para “${esc(q)}”.</div>`;
@@ -1093,11 +1100,11 @@ function openDetail(ref){
     <h3 style="margin:12px 0 2px">${esc(p.title)}</h3><div class="mut">${esc(p.brand)} · ${esc(p.cat)} · ${esc(ref)}</div>
     ${row.piso ? `<div class="locbig" style="background:linear-gradient(135deg,#ffb020,#ff7a1a);border:none"><span>📍</span><div><small style="color:#2a1500">PISO</small><b style="color:#1a0e00;font-size:22px">${esc(String(row.piso))}</b></div></div>` : ''}
     <div class="locbig${(Number(row.stock)||0) > 0 ? '' : ' none'}"><span>${(Number(row.stock)||0) > 0 ? '✅' : '⛔'}</span><div><small>DISPONIBILIDAD</small><b>${(Number(row.stock)||0) > 0 ? 'Disponible' : 'Agotado'}</b></div><div class="st"><small>DISPONIBLE</small><b>${Number(row.stock)||0}</b></div></div>
-    <div class="locbig${row.location ? '' : ' none'}"><span>📍</span><div><small>UBICACIÓN</small><b>${locsOf(row).length ? locsOf(row).map(l=>esc(locLabel(l))).join('<br>') : esc(locLabel(''))}</b></div><div class="st"><small>STOCK</small><b>${Number(row.stock)||0}</b></div></div>
+    <div class="locbig${row.location ? '' : ' none'}" style="flex-direction:column;align-items:flex-start;gap:6px;padding:12px 14px"><small style="font-size:.6rem;font-weight:700;letter-spacing:.8px;color:#A05020;text-transform:uppercase">Ubicación</small><div style="display:flex;flex-wrap:wrap;gap:5px">${locsOf(row).length ? locsOf(row).map(l=>{ const m=/^([^/]+)\/([^/]+)$/.exec(l); return m?`<span class="et-loc-pill" style="padding:5px 12px"><span class="et-loc-tramo" style="font-size:1.3rem">${esc(m[1])}</span><span class="et-loc-sep" style="height:26px;margin:0 9px"></span><span class="et-loc-cuadro-wrap"><span class="et-loc-cuadro-label">Cuadro</span><span class="et-loc-cuadro" style="font-size:1.05rem">${esc(m[2])}</span></span></span>`:`<span class="et-loc-pill et-loc-plain">${esc(l)}</span>`; }).join('') : '<span style="color:#fca5a5;font-size:.85rem">Sin ubicación</span>'}</div></div>
     <table>
       <tr><td>Referencia / SKU</td><td><b>${esc(ref)}</b></td></tr>
       <tr><td>Stock</td><td><b>${Number(row.stock)||0}</b></td></tr>
-      <tr><td>Ubicación</td><td>${locsOf(row).length ? locsOf(row).map(l=>esc(locLabel(l))).join('<br>') : esc(locLabel(''))}</td></tr>
+      <tr><td>Ubicación</td><td style="line-height:2">${locsOf(row).length ? locsOf(row).map(l=>{ const m=/^([^/]+)\/([^/]+)$/.exec(l); return m?`<span class="et-loc-pill"><span class="et-loc-tramo">${esc(m[1])}</span><span class="et-loc-sep"></span><span class="et-loc-cuadro-wrap"><span class="et-loc-cuadro-label">Cuadro</span><span class="et-loc-cuadro">${esc(m[2])}</span></span></span>`:`<span class="et-loc-pill et-loc-plain">${esc(l)}</span>`; }).join(' ') : '—'}</td></tr>
       ${isPrincipal() ? '' : `<tr><td>Precio</td><td>${money(row.price)}</td></tr>`}
       ${canCost() && !isPrincipal() ? `<tr><td>Costo</td><td>${money(row.cost)}</td></tr>` : ''}
       <tr><td>Código Zebra</td><td>${esc(ic[ref] || '—')}</td></tr>
@@ -1448,7 +1455,7 @@ button{border-radius:12px!important}
 @keyframes resIn{from{opacity:0;transform:perspective(700px) translateY(14px) rotateX(14deg)}to{opacity:1;transform:none}}
 .last img,.item img,.res img{border-radius:14px!important;width:60px!important;height:60px!important;background:radial-gradient(circle at 50% 40%,#fff,#e6e2db)!important}
 .res b,.item .info b{font-size:15px!important}
-.locline{color:var(--green)!important}
+.locline{color:inherit!important}
 .locline.none{color:#ff9aa5!important}
 .stock{font-family:'Space Grotesk',sans-serif}
 .s2{color:#7ef0bd!important}.s1{color:#ffd166!important}.s0{color:#ff9aa5!important}
@@ -1543,8 +1550,8 @@ html,body{overflow-x:hidden}
 .res .info b{-webkit-line-clamp:1!important;font-size:15px!important}
 .res .info{line-height:1.25!important}
 .res .info .mut{display:inline!important}
-.res .info .locline{display:inline!important;margin-left:6px!important;font-size:12.5px!important;white-space:nowrap}
-.res .info .locline::before{content:'· ';color:#64748b}
+.res .info .locline{display:flex!important;flex-wrap:wrap!important;gap:3px!important;margin-top:3px!important;margin-left:0!important;white-space:normal!important}
+.res .info .locline::before{content:none}
 .res img{width:46px!important;height:46px!important;min-width:46px!important}
 .res .stock{font-size:17px!important;line-height:1.05!important}
 </style>

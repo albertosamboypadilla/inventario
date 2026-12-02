@@ -1328,7 +1328,7 @@ function restoreCustomProducts(){
 /* ===================== PDF "Lista de acomodo" (mismo en la PC y en el celular) =====================
    Genera un PDF A4 sin librerías: artículos agrupados y ordenados por ubicación, con casilla ☐ para
    marcar a mano cuando se coloca cada uno. Se usa al Cerrar Entrada de Recepción y de Inventario. */
-function etLocLabel(l){ if(!l) return 'SIN UBICACIÓN'; const m = /^([^/]+)\/([^/]+)$/.exec(l); return m ? `Tramo ${m[1]} · Cuadro ${m[2]}` : String(l); }
+function etLocLabel(l){ if(!l) return 'SIN UBICACIÓN'; const m = /^([^/]+)\/([^/]+)$/.exec(l); return m ? `Tramo ${m[1]} · Estante ${m[2]}` : String(l); }
 function etBuildAcomodoPdf(o){
   // o = {titulo, subtitulo, usuario, fecha (Date), items:[{ref,title,qty,location}]}
   const W = 595.28, H = 841.89, M = 36;
@@ -1638,57 +1638,21 @@ function getFilteredProducts(){
     if(inv.altCodes && normCode(q).length >= 3 && inv.altCodes.some(c=>normCode(c).includes(normCode(q)))) return true;
     return false;
   });
-  const orden = sortBySearch(res, q);
-  window.__equiv = null;
-  if(!q) return orden;
-  // Si lo buscado es un SKU / código exacto: ese artículo + sus EQUIVALENTES (los que comparten
-  // alguna referencia original / OE). Así, si uno no tiene stock, se ve el otro. Lo demás no sale.
-  const exactos = orden.filter(p=>{ const r = searchRank(p, q); return r === 0 || r === 3; });
-  if(!exactos.length) return orden;
-  const ya = new Set(exactos.map(p=>p.ref)), eq = [];
-  exactos.forEach(p=> equivalentesDe(p).forEach(e=>{ if(!ya.has(e.ref)){ ya.add(e.ref); eq.push(e); } }));
-  const st = r=> Number((inventoryState[r] || {}).stock) || 0;
-  eq.sort((a, b)=> st(b.ref) - st(a.ref) || _skuCollator.compare(String(a.ref), String(b.ref)));
-  window.__equiv = new Set(eq.map(p=>p.ref));
-  return [...exactos, ...eq];
-}
-// ---- equivalentes por referencia original (OE) ----
-function oeClave(r){ const s = String(r||'').trim(); const t = s.includes(':') ? s.slice(s.lastIndexOf(':') + 1) : s.split(/\s+/).pop(); const k = normCode(t); return k.length >= 5 ? k : ''; }
-function oeClavesDe(p){ const inv = inventoryState[p.ref] || {}; return [...new Set([...(p.refsList || []), ...(Array.isArray(inv.oeRefs) ? inv.oeRefs : [])].map(oeClave).filter(Boolean))]; }
-let _oeIdx = null, _oeN = -1, _oeT = 0;
-function oeIndice(){
-  const all = visibleProducts();
-  if(_oeIdx && _oeN === all.length && Date.now() - _oeT < 60000) return _oeIdx;
-  const m = new Map();
-  for(const p of all) for(const k of oeClavesDe(p)){ let l = m.get(k); if(!l){ l = []; m.set(k, l); } l.push(p); }
-  _oeIdx = m; _oeN = all.length; _oeT = Date.now(); return m;
-}
-function equivalentesDe(p){
-  const idx = oeIndice(), out = new Map();
-  for(const k of oeClavesDe(p)) for(const e of (idx.get(k) || [])) if(e.ref !== p.ref) out.set(e.ref, e);
-  return [...out.values()];
+  return sortBySearch(res, q);
 }
 
 
 function productCardHtml(p){
   const inv = getInv(p.ref);
   const gtinAll = [...new Set([p.gtin, inv.gtin, ...(Array.isArray(inv.altCodes)?inv.altCodes:[])].filter(Boolean))];
-  const equivTag = (window.__equiv && window.__equiv.has(p.ref)) ? `<div style="display:inline-block;margin:4px 0;padding:3px 8px;border-radius:999px;background:rgba(34,197,94,.15);border:1px solid rgba(34,197,94,.5);color:#4ade80;font-size:11px;font-weight:800">🔁 Equivalente · misma ref. original</div>` : '';
-  const refsLine = equivTag + (p.refsList.length ? `<div><b>${tr('Refs. cruzadas','Cross refs.')}</b><span class="product-refs-list">${p.refsList.slice(0,3).join(', ')}${p.refsList.length>3?'…':''}</span></div>` : '');
+  const refsLine = p.refsList.length ? `<div><b>${tr('Refs. cruzadas','Cross refs.')}</b><span class="product-refs-list">${p.refsList.slice(0,3).join(', ')}${p.refsList.length>3?'…':''}</span></div>` : '';
   // El código de barras visible es el código Zebra que la propia web le asigna a cada
   // artículo (Code 39) — no el GTIN del fabricante — así se puede imprimir y escanear con
   // cualquier lector físico usando siempre el mismo código interno del negocio.
   const zebraCode = internalCodes[p.ref] || getInternalCode(p.ref);
   const zebraBarcodeSvg = code39SvgHtml(zebraCode);
   const gtinLine = `<div><b>${tr('Código de barras','Barcode')}</b><span>${zebraBarcodeSvg ? `<div class="product-barcode-wrap">${zebraBarcodeSvg}<small>Zebra ${zebraCode}</small></div>` : ''}${gtinAll.map(g=>`<div>${g}</div>`).join('')}</span></div>`;
-  const _locLocs = allLocations(inv);
-  const locLine = _locLocs.length
-    ? _locLocs.map(l => {
-        const m = /^([^/]+)\/([^/]+)$/.exec(l);
-        if(m) return `<span class="et-loc-pill"><span class="et-loc-tramo">${m[1]}</span><span class="et-loc-sep"></span><span class="et-loc-cuadro-wrap"><span class="et-loc-cuadro-label">Cuadro</span><span class="et-loc-cuadro">${m[2]}</span></span></span>`;
-        return `<span class="et-loc-pill et-loc-plain">${l}</span>`;
-      }).join(' ')
-    : `<span style="color:var(--text-secondary);font-size:.8rem;">${tr('Sin asignar','Unassigned')}</span>`;
+  const locLine = inv.location ? allLocationsLabel(inv) : tr('Sin asignar','Unassigned');
   return `
   <article class="product-card" data-ref="${p.ref}">
     <div class="product-visual" onclick="event.stopPropagation();openZoom('${p.ref}')"><img src="${p.img}" alt="${p.title} — ${p.ref}" loading="lazy" onerror="this.src='img/mascota-rinoceronte.svg'"></div>
@@ -1706,7 +1670,7 @@ function productCardHtml(p){
       </div>
       <div class="stock-row">
         ${stockPillHtml(inv.stock)}
-        <span class="stock-location">${locLine}</span>
+        <span class="stock-location">📍 ${locLine}</span>
       </div>
       <div class="product-footer-row">
         <button class="btn-cart" onclick="event.stopPropagation();addToCart('${p.ref}')">+ ${tr('Carrito','Cart')}</button>
@@ -2541,6 +2505,7 @@ function attachAutoScan(el, isAuto, submit){
     if(!isAuto()) return;
     if(fastCount < 2 && !pasted) return;          // escritura a mano: espera Enter
     const code = el.value.trim();
+    codigoPorTeclado = pasted && fastCount < 2;   // lector = rápido
     fastCount = 0; pasted = false;
     if(typedTimer){ clearTimeout(typedTimer); typedTimer = null; }
     if(code.length >= 3) submit(code);
@@ -2549,9 +2514,11 @@ function attachAutoScan(el, isAuto, submit){
     if(e.key === 'Enter' || e.key === 'Tab' && el.value.trim() && fastCount >= 2){
       e.preventDefault();
       if(timer){ clearTimeout(timer); timer = null; }
+      codigoPorTeclado = fastCount < 2 && !pasted;   // Enter después de teclear despacio = a mano
       fastCount = 0; pasted = false;
       const code = el.value.trim();
       if(code) submit(code);
+      setTimeout(()=>{ codigoPorTeclado = false; }, 0);
       return;
     }
     if(e.key.length === 1){
@@ -2568,10 +2535,14 @@ function attachAutoScan(el, isAuto, submit){
     typedTimer = null;
     if(!isAuto()) return;
     const code = el.value.trim();
-    if(code.length < 3 || !findProductByCode(code)) return;     // todavía no es un código válido
+    if(code.length < 3) return;
+    codigoPorTeclado = true; const pTip = findProductByCode(code); codigoPorTeclado = false; if(!pTip) return;     // todavía no es un código válido
+    // Escrito a mano: solo se registra solo si es el SKU o el GTIN exacto. Si coincide por código de
+    // etiqueta (Zebra) o por referencia original, NO se registra solo: se avisa y hay que confirmar con Enter.
+    if(lastCodeMatch === 'zebra' || lastCodeMatch === 'oem'){ showToast(`⚠ ${code} es ${lastCodeMatch === 'zebra' ? 'el código de etiqueta' : 'la referencia original'} de ${pTip.ref} — ${pTip.title}. Si es ese artículo, presiona Enter; si es otro, NO lo registres.`); return; }
     if(!longWait && codeHasLongerMatch(code)){ typedTimer = setTimeout(()=>typedCheck(true), 1000); return; } // puede que siga escribiendo
     fastCount = 0; pasted = false;
-    submit(code);
+    codigoPorTeclado = true; submit(code); codigoPorTeclado = false;
   };
   el.addEventListener('input', ()=>{
     if(!isAuto()) return;
@@ -2597,25 +2568,6 @@ function submitScanCode(code){
     if(el) el.focus();
   }
 }
-// Buscadores: después de escanear (la pistola manda Enter) el código queda marcado y el
-// próximo escaneo lo reemplaza solo — no hay que borrar a mano.
-function autoLimpiarBuscador(id){
-  const el = document.getElementById(id); if(!el || el._autoLimpiar) return; el._autoLimpiar = true;
-  // listo = lo que hay en la caja vino de un escaneo; el próximo escaneo lo reemplaza
-  let listo = false, ult = 0, rapidas = 0;
-  el.addEventListener('keydown', e=>{
-    const t = Date.now(), gap = t - ult; ult = t;
-    if(e.key === 'Enter' || e.key === 'Tab'){ if(el.value) listo = true; rapidas = 0; setTimeout(()=>{ try{ el.select(); }catch(_){} }, 0); return; }
-    if(!e.key || e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey){ if(e.key === 'Backspace' || e.key === 'Delete') listo = false; return; }
-    // empieza algo nuevo después de una pausa y lo anterior fue un escaneo → se borra solo
-    if(listo && gap > 250){ el.value = ''; listo = false; rapidas = 0; }
-    rapidas = gap < 50 ? rapidas + 1 : 0;
-    if(rapidas >= 4) listo = true;          // teclas muy seguidas = pistola (aunque no mande Enter)
-  });
-  el.addEventListener('mousedown', ()=>{ listo = false; });
-}
-autoLimpiarBuscador('catalogSearch'); autoLimpiarBuscador('invSearchInput');
-setTimeout(()=>{ autoLimpiarBuscador('catalogSearch'); autoLimpiarBuscador('invSearchInput'); }, 1500);
 let _invSearchTimer = null;
 document.getElementById('invSearchInput') && document.getElementById('invSearchInput').addEventListener('input', e=>{
   invSearchTerm = e.target.value.trim().toLowerCase();
@@ -2676,8 +2628,7 @@ function renderAreaSelect(){
   const sel = document.getElementById('areaSelect');
   if(!sel) return;
   activeArea();
-  sel.innerHTML = countAreas.map((a,i)=>`<option value="${i}" ${i===activeAreaIndex?'selected':''}>Piso ${a.piso || '—'} · ${a.tramo || '—'} / ${a.estante || '—'}</option>`).join('')
-    + ubicacionesSinArea().map(u=>`<option value="v:${xlsxEsc(u.k)}">Piso — · ${xlsxEsc(u.tramo)} / ${xlsxEsc(u.estante)}</option>`).join('');
+  sel.innerHTML = countAreas.map((a,i)=>`<option value="${i}" ${i===activeAreaIndex?'selected':''}>Piso ${a.piso || '—'} · ${a.tramo || '—'} / ${a.estante || '—'}</option>`).join('');
   const pisoEl = document.getElementById('pisoInput');
   const tramoEl = document.getElementById('tramoInput');
   const estanteEl = document.getElementById('estanteInput');
@@ -2685,28 +2636,7 @@ function renderAreaSelect(){
   if(tramoEl) tramoEl.value = countAreas[activeAreaIndex].tramo;
   if(estanteEl) estanteEl.value = countAreas[activeAreaIndex].estante;
 }
-// Igual que la app del celular: en la lista salen también las ubicaciones que ya tienen los artículos
-// (aunque no se hayan creado como área). Al elegir una, se crea el área sin tocar ningún artículo.
-function ubicacionesSinArea(){
-  const ya = new Set(countAreas.filter(a=>a.tramo && a.estante).map(a=>areaKey(a.tramo, a.estante))), out = new Map();
-  for(const ref of Object.keys(inventoryState || {})){
-    if(deletedRefs.includes(ref)) continue;
-    for(const l of allLocations(inventoryState[ref])){
-      const m = /^([^/]+)\/([^/]+)$/.exec(String(l||'').trim()); if(!m) continue;
-      const k = areaKey(m[1], m[2]); if(ya.has(k) || out.has(k)) continue;
-      out.set(k, {k, tramo: normTramo(m[1]), estante: normEstante(m[2])});
-    }
-  }
-  const nat = (a,b)=> String(a).localeCompare(String(b), 'es', {numeric:true, sensitivity:'base'});
-  return [...out.values()].sort((a,b)=> nat(a.tramo, b.tramo) || nat(a.estante, b.estante));
-}
 function setActiveAreaIndex(idx){
-  if(String(idx).startsWith('v:')){
-    const u = ubicacionesSinArea().find(x=>x.k === String(idx).slice(2));
-    if(u){ const pisoActual = (countAreas[activeAreaIndex] && countAreas[activeAreaIndex].piso) || '2';
-      countAreas.push({piso:pisoActual, tramo:u.tramo, estante:u.estante, counts:{}}); idx = countAreas.length - 1; syncLocationsFromAreas(); }
-    else idx = activeAreaIndex;
-  }
   activeAreaIndex = Number(idx)||0;
   saveMeta();
   renderAreaSelect();
@@ -2874,7 +2804,7 @@ function closeAreaEntry(){
   const now = new Date();
   inventoryEntriesLog.unshift({date: now.toISOString(), user: currentUser ? currentUser.username : '—', area: area.tramo + '/' + area.estante, totalUnits: totalQty, items});
   inventoryEntriesLog = inventoryEntriesLog.slice(0, 200);
-  try{ etDownloadBlob(etBuildAcomodoPdf({titulo:'Entrada de inventario — Lista de acomodo', subtitulo:`Tramo ${area.tramo} · Cuadro ${area.estante}`, usuario: currentUser ? currentUser.username : '', fecha: now, items}), `entrada_inventario_${etStamp(now)}.pdf`); }catch(e){ console.warn('PDF', e); }
+  try{ etDownloadBlob(etBuildAcomodoPdf({titulo:'Entrada de inventario — Lista de acomodo', subtitulo:`Tramo ${area.tramo} · Estante ${area.estante}`, usuario: currentUser ? currentUser.username : '', fecha: now, items}), `entrada_inventario_${etStamp(now)}.pdf`); }catch(e){ console.warn('PDF', e); }
   saveInventory();
   saveMeta();
   renderCountedItemsList();
@@ -2926,48 +2856,6 @@ function playLocationAlertSound(){
 /* ---------- varias ubicaciones por artículo ---------- */
 function extraLocs(inv){ return Array.isArray(inv && inv.extraLocations) ? inv.extraLocations.filter(l=>l && l !== inv.location) : []; }
 function allLocations(inv){ const out = []; if(inv && inv.location) out.push(inv.location); extraLocs(inv).forEach(l=>{ if(!out.includes(l)) out.push(l); }); return out; }
-/* ---------- Quitar una ubicación de un artículo / eliminar un tramo completo ---------- */
-function esAdminEt(){ return !!(currentUser && currentUser.role === 'admin'); }
-function ponerUbicaciones(inv, locs){ inv.location = locs[0] || ''; inv.extraLocations = locs.slice(1); }
-// ✕ en la tarjeta "Ubicación en almacén": quita solo ese lugar a ese artículo
-function quitarUbicacion(ref, i){
-  if(!esAdminEt()){ showToast('Solo un administrador puede quitar ubicaciones.'); return; }
-  const inv = getInv(ref), locs = allLocations(inv), l = locs[Number(i)];
-  if(!l) return;
-  if(!confirm(`¿Quitar la ubicación ${formatLocationLabel(l)} del artículo ${ref}?` + (locs.length === 1 ? '\n\nEs su única ubicación: quedará "Sin asignar".' : ''))) return;
-  ponerUbicaciones(inv, locs.filter(x=> x !== l));
-  saveInventory();
-  renderCatalogCards();
-  if(typeof articleDetailRef !== 'undefined' && articleDetailRef === ref && typeof openArticleDetail === 'function') openArticleDetail(ref);
-  showToast(`✓ Ubicación ${formatLocationLabel(l)} quitada de ${ref}.`);
-}
-// Botón "Eliminar tramo": borra el tramo completo (todas sus áreas y esa ubicación en todos los artículos)
-function eliminarTramo(){
-  if(!esAdminEt()){ showToast('Solo un administrador puede eliminar tramos.'); return; }
-  const sugerido = countAreas[activeAreaIndex] ? countAreas[activeAreaIndex].tramo : '';
-  const t = normTramo(prompt('Escribe el TRAMO que quieres eliminar completo (ej. T03):', sugerido || '') || '');
-  if(!t){ showToast('Cancelado.'); return; }
-  const tramoDe = l => { const m = /^([^/]+)\/([^/]+)$/.exec(String(l||'').trim()); return m ? normTramo(m[1]) : ''; };
-  const areas = countAreas.filter(a=> normTramo(a.tramo) === t);
-  const conConteo = areas.filter(a=> a.counts && Object.keys(a.counts).length);
-  if(conConteo.length){ playErrorSound(); alert(`El tramo ${t} tiene conteo sin cerrar en: ${conConteo.map(a=>a.tramo+' / '+a.estante).join(', ')}.\n\nCierra la entrada o borra ese conteo primero. No se eliminó nada.`); return; }
-  const refs = Object.keys(inventoryState).filter(ref=> !deletedRefs.includes(ref) && allLocations(inventoryState[ref]).some(l=> tramoDe(l) === t));
-  if(!areas.length && !refs.length){ showToast(`El tramo ${t} no existe en la lista ni en ningún artículo.`); return; }
-  if(!confirm(`Vas a ELIMINAR el tramo ${t} completo:\n• ${areas.length} área(s) de la lista de ubicaciones\n• Se quita esa ubicación de ${refs.length} artículo(s) (el stock no se toca)\n\nPrimero se descarga un respaldo. ¿Continuar?`)) return;
-  if(normTramo(prompt(`Para confirmar, escribe otra vez el tramo: ${t}`) || '') !== t){ showToast('No coincide — no se eliminó nada.'); return; }
-  downloadFullBackup();
-  let sinUbic = 0;
-  for(const ref of refs){
-    const inv = inventoryState[ref], quedan = allLocations(inv).filter(l=> tramoDe(l) !== t);
-    ponerUbicaciones(inv, quedan); if(!quedan.length) sinUbic++;
-  }
-  countAreas = countAreas.filter(a=> normTramo(a.tramo) !== t);
-  activeAreaIndex = 0; activeArea();
-  syncLocationsFromAreas();
-  saveInventory(); saveMeta();
-  renderAreaSelect(); renderCountedItemsList(); renderInventoryStats(); renderCatalogCards();
-  showToast(`✓ Tramo ${t} eliminado: ${areas.length} área(s) y ${refs.length} artículo(s)` + (sinUbic ? ` (${sinUbic} quedaron sin ubicación)` : '') + '.');
-}
 function allLocationsLabel(inv){ const l = allLocations(inv); return l.length ? l.map(formatLocationLabel).join('  ＋  ') : formatLocationLabel(''); }
 // lugares donde ya está el artículo: sus ubicaciones + áreas donde está contado sin cerrar
 function otherPlaces(ref, inv, here){
@@ -3017,21 +2905,24 @@ function removeExtraLocation(ref, loc){
 /* ---------- Escaneo / registro ---------- */
 // Escanear: el número se busca POR PRIORIDAD para no confundir artículos:
 // 1) SKU  2) GTIN / GTIN extra  3) código Zebra  4) referencia original (solo si la tiene UN solo artículo)
-let lastCodeAmbiguous = null;
+let lastCodeAmbiguous = null, lastCodeMatch = '';
+// true = el código se escribió A MANO. Escrito a mano NUNCA se busca por código de etiqueta (Zebra):
+// los códigos de etiqueta son números cortos que pueden ser el SKU de otro artículo (ej. 30368).
+let codigoPorTeclado = false;
 function findProductByCode(code){
   // Algunos lectores Code 39 envían asteriscos (*00001*) — los quitamos antes de buscar
-  const lc = String(code||'').trim().replace(/^\*+|\*+$/g,'').toLowerCase(); lastCodeAmbiguous = null;
+  const lc = String(code||'').trim().replace(/^\*+|\*+$/g,'').toLowerCase(); lastCodeAmbiguous = null; lastCodeMatch = '';
   if(!lc) return null;
   const vis = visibleProducts();
   // 1. SKU exacto
-  let p = vis.find(p => p.ref.toLowerCase() === lc); if(p) return p;
+  let p = vis.find(p => p.ref.toLowerCase() === lc); if(p){ lastCodeMatch = 'sku'; return p; }
   // 2. Código interno Zebra (asignado por la web) — exacto
-  p = vis.find(p => internalCodes[p.ref] && internalCodes[p.ref].toLowerCase() === lc); if(p) return p;
+  if(!codigoPorTeclado){ p = vis.find(p => internalCodes[p.ref] && internalCodes[p.ref].toLowerCase() === lc); if(p){ lastCodeMatch = 'zebra'; return p; } }
   // 3. GTIN / altCodes del fabricante — exacto
-  p = vis.find(p => { const inv = getInv(p.ref); return (inv.gtin||'').toLowerCase() === lc || (p.gtin||'').toLowerCase() === lc || (Array.isArray(inv.altCodes) && inv.altCodes.some(c => String(c).toLowerCase() === lc)); }); if(p) return p;
+  p = vis.find(p => { const inv = getInv(p.ref); return (inv.gtin||'').toLowerCase() === lc || (p.gtin||'').toLowerCase() === lc || (Array.isArray(inv.altCodes) && inv.altCodes.some(c => String(c).toLowerCase() === lc)); }); if(p){ lastCodeMatch = 'gtin'; return p; }
   // 4. Referencia OEM exacta
   const oe = vis.filter(p => codeListHit(p.refsList, lc, true));
-  if(oe.length === 1) return oe[0];
+  if(oe.length === 1){ lastCodeMatch = 'oem'; return oe[0]; }
   if(oe.length > 1) lastCodeAmbiguous = oe;
   return null;
 }
@@ -3067,7 +2958,7 @@ function registerScan(code, qty, decided){
   renderInventoryStats();
   renderScanHistoryTable();
   playAddSound();
-  showToast(`Contado — ${p.title} (${p.ref}) × ${area.counts[p.ref]} en este tramo (pendiente de "Cerrar Entrada")`);
+  showToast(`Contado — ${p.title} (${p.ref}) × ${area.counts[p.ref]} en este tramo (pendiente de "Cerrar Entrada")${lastCodeMatch === 'zebra' ? ` · leído por código de etiqueta ${code}` : lastCodeMatch === 'oem' ? ` · leído por referencia ${code}` : ''}`);
 }
 
 /* ============================================================================
@@ -3593,8 +3484,8 @@ function renderInventoryStats(){
 function formatLocationLabel(loc){
   if(!loc) return 'Ubicación pendiente';
   if(/^[^/]+\/[^/]+$/.test(loc)){
-    const [tramo, cuadro] = loc.split('/');
-    return `Tramo ${tramo} · Cuadro ${cuadro}`;
+    const [tramo, estante] = loc.split('/');
+    return `Tramo ${tramo} · Estante ${estante}`;
   }
   return loc;
 }
@@ -3861,6 +3752,16 @@ function normalizarOeMulti(raw){
   for(let k=0;k<starts.length;k++){ const from = starts[k], to = k+1<starts.length ? starts[k+1] : tokens.length; groups.push(tokens.slice(from,to).join(' ').trim()); }
   return groups.filter(Boolean);
 }
+// El GTIN (código de barras) es único por artículo: nunca es una referencia cruzada OE,
+// aunque alguien lo pegue por error junto a los números originales. Se compara contra el
+// GTIN de TODOS los artículos conocidos, no solo el que se está editando.
+function gtinsConocidos(){
+  const g = new Set();
+  if(typeof PRODUCTS_BY_REF === 'object' && PRODUCTS_BY_REF){
+    for(const ref in PRODUCTS_BY_REF){ const p = PRODUCTS_BY_REF[ref]; if(p && p.gtin) g.add(normCode(p.gtin)); }
+  }
+  return g;
+}
 function splitCodes(text, kind){
   text = String(text||'').trim(); if(!text) return [];
   const parts = kind === 'gtin' ? text.split(/[|,;\s]+/) : text.split(/[|,;\n]+/);
@@ -3868,7 +3769,9 @@ function splitCodes(text, kind){
   if(kind !== 'oe') return pre;
   const out = [];
   pre.forEach(x=>out.push(...normalizarOeMulti(x)));
-  return Array.from(new Set(out));
+  const gtins = gtinsConocidos();
+  const limpio = gtins.size ? out.filter(v=>!gtins.has(normCode(stripBrand(v)))) : out;
+  return Array.from(new Set(limpio));
 }
 function readMultiCodes(listId){
   const list = document.getElementById(listId); if(!list) return [];
@@ -3884,10 +3787,15 @@ function setMultiCodes(listId, kind, values){
 const normCode = c => String(c||'').toLowerCase().replace(/[\s.\-\/]/g,'');
 // "Volvo 205 142 35" -> "20514235" (quita la marca de adelante)
 const stripBrand = c => { const t = String(c||'').toLowerCase().trim(); const i = t.indexOf(':'); if(i > 0 && /^[a-zà-ÿ&'.\s-]+$/.test(t.slice(0, i))) return t.slice(i + 1).trim(); return t.replace(/^[a-zà-ÿ&'.\s-]+?\s+(?=[0-9a-z]*\d)/,''); };
+// Marca escrita delante del código ("DAF:1408090", "Scania 1408090") -> "daf" / "scania"; '' si no dice marca.
+// Regla (01-dic-2026): DAF:1408090 y Scania:1408090 son piezas DIFERENTES (mismo número, otro camión).
+const brandOf = c => { const t = String(c||'').toLowerCase().trim(); const i = t.indexOf(':'); if(i > 0 && /^[a-zà-ÿ&'.\s-]+$/.test(t.slice(0, i))) return t.slice(0, i).replace(/[^a-z]/g,''); const m = t.match(/^([a-zà-ÿ&'.\s-]+?)\s+(?=[0-9a-z]*\d)/); return m ? m[1].replace(/[^a-z]/g,'') : ''; };
+// true si las dos marcas chocan (las dos dicen marca y son distintas)
+const brandClash = (a, b) => { const x = brandOf(a), y = brandOf(b); return !!(x && y && x !== y); };
 function codeListHit(list, q, exact){
   if(!Array.isArray(list) || !list.length) return false;
   const nq = normCode(q);
-  return list.some(r=>{ const s = String(r).toLowerCase(); if(exact){ if(s === q) return true; const parts = s.split(/\s+/); return normCode(s) === nq || (nq.length >= 5 && (normCode(parts[parts.length-1]) === nq || normCode(stripBrand(s)) === nq)); }
+  return list.some(r=>{ if(brandClash(q, r)) return false; const s = String(r).toLowerCase(); if(exact){ if(s === q) return true; const parts = s.split(/\s+/); return normCode(s) === nq || (nq.length >= 5 && (normCode(parts[parts.length-1]) === nq || normCode(stripBrand(s)) === nq)); }
     return s.includes(q) || (nq.length >= 3 && normCode(s).includes(nq)); });
 }
 function parsePastedArticleText(fullText){
@@ -5714,3 +5622,84 @@ initData().then(handleDeepLink);
   setInterval(async()=>{ if(shown || document.hidden) return; const t = await getTag(); if(tag && t && t !== tag){ shown = true; banner(); } }, 60000);
   document.addEventListener('visibilitychange', async()=>{ if(shown || document.hidden) return; const t = await getTag(); if(tag && t && t !== tag){ shown = true; banner(); } });
 })();
+
+
+/* ============================================================================
+   PEDIDOS — lo que más sale del almacén, para que el dueño ponga cuánto pedir.
+   Solo LEE el inventario (vendidas y stock); no cambia nada del inventario.
+   La cantidad a pedir se guarda en este equipo (localStorage) y va en el Excel.
+   ============================================================================ */
+const PEDIDOS_KEY = 'et_pedidos_cant';
+function pedidosCant(){ try{ return JSON.parse(localStorage.getItem(PEDIDOS_KEY)||'{}'); }catch(e){ return {}; } }
+function pedidosGuardar(c){ try{ localStorage.setItem(PEDIDOS_KEY, JSON.stringify(c)); }catch(e){} }
+function pedidosLista(){
+  const porRef = {}; (typeof products!=='undefined' ? products : []).forEach(p=>{ porRef[p.ref] = p; });
+  const borrados = new Set(typeof deletedRefs!=='undefined' ? deletedRefs : []);
+  return Object.entries(inventoryState)
+    .filter(([ref, inv]) => !borrados.has(ref) && (Number(inv && inv.sold)||0) > 0)
+    .map(([ref, inv]) => { const p = porRef[ref] || {};
+      return { ref, titulo: p.title || ref, marca: p.brand || '', vendidas: Number(inv.sold)||0, queda: Number(inv.stock)||0, ubic: inv.location || '' }; })
+    .sort((a,b) => b.vendidas - a.vendidas || a.queda - b.queda);
+}
+function pedidosEsc(s){ return String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function updatePedidosStat(){ const el = document.getElementById('statPedidos'); if(el) el.textContent = pedidosLista().length.toLocaleString('es-DO'); }
+function openPedidosPanel(){
+  let ov = document.getElementById('pedidosOverlay');
+  if(!ov){
+    ov = document.createElement('div'); ov.id = 'pedidosOverlay';
+    ov.innerHTML = `<style>
+      #pedidosOverlay{position:fixed;inset:0;background:#0b1f3fcc;z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px}
+      #pedidosOverlay .pd-box{background:#fff;color:#1d2a3d;border-radius:16px;width:min(1100px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 10px 40px #0006}
+      #pedidosOverlay .pd-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;background:#0b1f3f;color:#fff;border-radius:16px 16px 0 0}
+      #pedidosOverlay .pd-head h3{margin:0;font-size:18px;flex:1}
+      #pedidosOverlay .pd-head input{border:0;border-radius:18px;padding:6px 12px;min-width:200px}
+      #pedidosOverlay .pd-head button{border:0;border-radius:18px;padding:7px 14px;font-weight:600;cursor:pointer}
+      #pedidosOverlay .pd-xl{background:#1f9d55;color:#fff}.pd-cl{background:#ffffff22;color:#fff}.pd-x{background:#fff;color:#0b1f3f}
+      #pedidosOverlay .pd-body{overflow:auto}
+      #pedidosOverlay table{width:100%;border-collapse:collapse;font-size:13px}
+      #pedidosOverlay th{position:sticky;top:0;background:#16407a;color:#fff;text-align:left;padding:8px}
+      #pedidosOverlay td{padding:6px 8px;border-bottom:1px solid #edf1f6}
+      #pedidosOverlay tr:nth-child(even) td{background:#f8fafd}
+      #pedidosOverlay td.n{text-align:right;font-variant-numeric:tabular-nums}
+      #pedidosOverlay td.bajo{color:#b3261e;font-weight:700}
+      #pedidosOverlay input.pd-q{width:80px;padding:5px 8px;border:2px solid #00a3e0;border-radius:8px;text-align:right;font-weight:700}
+      #pedidosOverlay tr.pd-sel td{background:#fff5cc!important}
+      #pedidosOverlay .pd-foot{padding:8px 16px;font-size:12px;color:#556;border-top:1px solid #edf1f6}
+    </style>
+    <div class="pd-box">
+      <div class="pd-head"><h3>📦 Pedidos — lo que más sale del almacén</h3>
+        <input id="pdBuscar" placeholder="Buscar SKU o nombre…">
+        <button class="pd-xl" onclick="pedidosExcel()">⬇ Excel del pedido</button>
+        <button class="pd-cl" onclick="pedidosLimpiar()">Borrar cantidades</button>
+        <button class="pd-x" onclick="closePedidosPanel()">✕</button></div>
+      <div class="pd-body"><table><thead><tr><th>#</th><th>SKU</th><th>Descripción</th><th>Marca</th><th>Vendidas</th><th>Queda</th><th>Ubicación</th><th>Cantidad a pedir</th></tr></thead><tbody id="pdTabla"></tbody></table></div>
+      <div class="pd-foot" id="pdPie"></div></div>`;
+    document.body.appendChild(ov);
+    ov.addEventListener('click', e => { if(e.target === ov) closePedidosPanel(); });
+    ov.querySelector('#pdBuscar').addEventListener('input', pedidosPintar);
+    ov.querySelector('#pdTabla').addEventListener('input', e => { const i = e.target.closest('input.pd-q'); if(!i) return;
+      const c = pedidosCant(), v = Math.max(0, Math.floor(Number(i.value)||0)); if(v) c[i.dataset.ref] = v; else delete c[i.dataset.ref]; pedidosGuardar(c);
+      i.closest('tr').classList.toggle('pd-sel', !!v); pedidosPie(); });
+  }
+  ov.style.display = 'flex'; pedidosPintar(); setTimeout(()=>{ const b = document.getElementById('pdBuscar'); if(b) b.focus(); }, 50);
+}
+function closePedidosPanel(){ const ov = document.getElementById('pedidosOverlay'); if(ov) ov.style.display = 'none'; }
+function pedidosPintar(){
+  const q = (document.getElementById('pdBuscar')||{}).value || '', c = pedidosCant(), L = pedidosLista();
+  const f = q.trim().toLowerCase(), V = f ? L.filter(x => (x.ref+' '+x.titulo+' '+x.marca).toLowerCase().includes(f)) : L;
+  document.getElementById('pdTabla').innerHTML = V.slice(0, 1500).map((x, i) => `<tr class="${c[x.ref] ? 'pd-sel' : ''}"><td class="n">${i+1}</td><td><b>${pedidosEsc(x.ref)}</b></td><td>${pedidosEsc(x.titulo)}</td><td>${pedidosEsc(x.marca)}</td><td class="n">${x.vendidas}</td><td class="n ${x.queda < (typeof LOW_STOCK_THRESHOLD!=='undefined'?LOW_STOCK_THRESHOLD:3) ? 'bajo' : ''}">${x.queda}</td><td>${pedidosEsc(x.ubic)}</td><td><input class="pd-q" type="number" min="0" step="1" data-ref="${pedidosEsc(x.ref)}" value="${c[x.ref]||''}" placeholder="0"></td></tr>`).join('') || '<tr><td colspan="8" style="padding:20px;text-align:center">Todavía no hay ventas registradas.</td></tr>';
+  pedidosPie();
+}
+function pedidosPie(){ const c = pedidosCant(), n = Object.keys(c).length, u = Object.values(c).reduce((a,b)=>a+b,0);
+  const el = document.getElementById('pdPie'); if(el) el.textContent = `${pedidosLista().length} artículos con ventas · ordenados por lo que más sale · ${n} con cantidad a pedir (${u} unidades) · las cantidades se guardan en este equipo`; }
+function pedidosLimpiar(){ if(!Object.keys(pedidosCant()).length) return; pedidosGuardar({}); pedidosPintar(); }
+function pedidosExcel(){
+  const c = pedidosCant(), L = pedidosLista();
+  const filas = L.map(x => [x.ref, x.titulo, x.marca, x.vendidas, x.queda, x.ubic, c[x.ref] || '']);
+  const conPedido = filas.filter(r => r[6]), usar = conPedido.length ? conPedido.concat(filas.filter(r => !r[6])) : filas;
+  const bytes = xlsxBuildWorkbook('Pedido', ['SKU','Descripción','Marca','Vendidas','Queda en almacén','Ubicación','Cantidad a pedir'], usar);
+  const hoy = new Date(); const f = hoy.getFullYear()+'-'+String(hoy.getMonth()+1).padStart(2,'0')+'-'+String(hoy.getDate()).padStart(2,'0');
+  downloadXlsxFile(bytes, `pedido-eurotruck-${f}.xlsx`);
+}
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closePedidosPanel(); });
+setInterval(updatePedidosStat, 5000); setTimeout(updatePedidosStat, 1500);

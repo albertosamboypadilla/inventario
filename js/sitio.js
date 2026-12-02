@@ -65,16 +65,38 @@ const MEM_KEY = 'et_epc_chasis';
 const mem = { get() { try { return JSON.parse(localStorage.getItem(MEM_KEY) || '{}'); } catch (e) { return {}; } }, set(o) { try { localStorage.setItem(MEM_KEY, JSON.stringify(o)); } catch (e) {} } };
 
 /* ───────── Índice de números originales (OE) ───────── */
+// El GTIN (código de barras) es único por artículo — nunca sirve para decir que dos
+// artículos son "el mismo" en otra marca, aunque alguien lo haya pegado por error junto
+// a las referencias OE. Por eso se arma primero la lista de GTIN conocidos y se excluyen
+// del índice de equivalencias.
+// Scania y otros fabricantes agregan una letra de revisión pegada al número ("1883363 S",
+// "1883363 A"...) que es EL MISMO código original — se quita antes de comparar.
+const sinRevision = s => String(s || '').replace(/\s+S$/i, '');
 let OE = null;
+function gtinsConocidos() {
+  const g = new Set();
+  for (const p of window.__etProducts()) { if (p.gtin) g.add(norm(String(p.gtin))); }
+  return g;
+}
+// Marca delante del código ("DAF:1408090" -> "DAF"); '' si no dice marca.
+// Regla (01-dic-2026): DAF:1408090 y Scania:1408090 NO son equivalentes (mismo número, piezas de camiones distintos).
+// Si una referencia no dice marca, se deja como antes (empata con cualquiera).
+const marcaRef = r => { const t = String(r || ''); const i = t.indexOf(':'); return i > 0 && /^[A-Za-zÀ-ÿ&'.\s-]+$/.test(t.slice(0, i)) ? norm(t.slice(0, i)) : ''; };
+const claveOE = r => norm(sinRevision(String(r).split(':').pop())).replace(/^(SCANIA|VOLVO|MAN|IVECO|DAF|MERCEDESBENZ|RENAULT|ZG)/, '');
+let OEB = null;
 function indiceOE() {
-  if (OE) return OE; OE = new Map();
-  const put = (k, ref) => { k = norm(k).replace(/^(SCANIA|VOLVO|MAN|IVECO|DAF|MERCEDESBENZ|RENAULT|ZG)/, ''); if (k.length < 4) return; let a = OE.get(k); if (!a) OE.set(k, a = new Set()); a.add(ref); };
-  for (const p of window.__etProducts()) { for (const r of (p.refsList || [])) put(String(r).split(':').pop(), p.ref); if (p.oe) put(p.oe, p.ref); }
+  if (OE) return OE; OE = new Map(); OEB = new Map();
+  const gtins = gtinsConocidos();
+  const put = (r, ref, marca) => { const k = claveOE(r); if (k.length < 4) return; if (gtins.has(k)) return; let a = OE.get(k); if (!a) OE.set(k, a = new Set()); a.add(ref);
+    let b = OEB.get(k); if (!b) OEB.set(k, b = []); b.push({ ref, marca }); };
+  for (const p of window.__etProducts()) { const marcas = new Set((p.refsList || []).map(marcaRef)); const unica = marcas.size === 1 ? [...marcas][0] : '';
+    for (const r of (p.refsList || [])) put(r, p.ref, marcaRef(r)); if (p.oe) put(p.oe, p.ref, marcaRef(p.oe) || unica); }
   return OE;
 }
 function equivalentes(p) {
-  const idx = indiceOE(), out = new Set();
-  for (const r of (p.refsList || [])) { const k = norm(String(r).split(':').pop()); (idx.get(k) || []).forEach(x => out.add(x)); }
+  indiceOE(); const gtins = gtinsConocidos(), out = new Set();
+  for (const r of (p.refsList || [])) { const k = claveOE(r); if (gtins.has(k)) continue; const m = marcaRef(r);
+    for (const e of (OEB.get(k) || [])) if (!m || !e.marca || m === e.marca) out.add(e.ref); }
   out.delete(p.ref); return [...out];
 }
 
