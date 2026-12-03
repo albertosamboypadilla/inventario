@@ -1,0 +1,583 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet"><meta name="theme-color" content="#07080b"><meta name="description" content="Eurotruck: repuestos genuinos y OEM para Scania, Volvo, Mercedes-Benz, MAN, Iveco y DAF. Busca por chasis en 3D, número original o código. Servicio a domicilio 24h en República Dominicana.">
+<link rel="icon" href="/img/icono.svg" type="image/svg+xml">
+<script>window.ET_BUILD='20261111140500';(function(){var d=document.documentElement;setTimeout(function(){d.classList.add('et-ready')},7000);
+try{if(navigator.onLine)fetch('/version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.build&&j.build!==window.ET_BUILD&&!sessionStorage.getItem('et_v_'+j.build)){sessionStorage.setItem('et_v_'+j.build,'1');location.reload();}}).catch(function(){});}catch(e){}})();</script>
+<style>.inv-input-error{outline:2px solid #ef4444!important;background:rgba(239,68,68,.08)!important}</style>
+</head><body>
+<title>Eurotruck | Repuestos / Servicios</title>
+<script src="/js/vendor/jspdf.umd.min.js?v=20261111140500"></script>
+<link rel="stylesheet" href="/css/base.css?v=20261111140500">
+<link rel="stylesheet" href="/css/eurotruck.css?v=20261111140500">
+<link rel="stylesheet" href="/css/taller.css?v=20261111140500">
+<link rel="stylesheet" href="/css/moderno.css?v=20261111140500">
+<link rel="stylesheet" href="/css/pro.css?v=20261124174700">
+<link rel="stylesheet" href="/css/minimal.css?v=20261114091500">
+<script>document.documentElement.classList.add('min')</script>
+
+
+<div id="splash" aria-hidden="true"><div class="sp-logo"><span class="sp-ring"></span><b>EUROTRUCK</b><small>REPUESTOS · SERVICIOS</small></div></div>
+
+<header class="pro-hd" id="etHeader">
+  <div class="pro-w pro-hd-in">
+    <a class="pro-logo" href="#inicio" aria-label="Eurotruck — inicio"><i class="pro-mk"><svg class="et-logo-clasico" viewBox="0 0 320 180" role="img" aria-hidden="true"> <defs><linearGradient id="etLogoAzul" x1="0%" y1="0%" x2="100%" y2="100%"> <stop offset="0%" stop-color="#60a5fa"></stop><stop offset="48%" stop-color="#2563eb"></stop><stop offset="100%" stop-color="#1e40af"></stop> </linearGradient></defs> <path d="M30 86h170V56h65l13 36h12v8h-8v12h-20c0 10-8 18-20 18s-20-8-20-18h-57c0 10-8 18-20 18s-20-8-20-18h-10c0 10-8 18-20 18s-20-8-20-18H40V94H30Z" fill="url(#etLogoAzul)" stroke="#1d4ed8" stroke-width="1.5" stroke-linejoin="round"></path> <path d="M212 62h43l8 22h-51Z" fill="#fff" opacity=".95"></path> <g transform="translate(95 112)"><circle r="16" fill="#0f172a" stroke="#1d4ed8" stroke-width="2.5"></circle><circle r="8" fill="#1e293b"></circle><circle r="3.5" fill="#60a5fa"></circle><path d="M-7 0h14M0-7v14" stroke="#94a3b8" stroke-width="1.5"></path></g> <g transform="translate(145 112)"><circle r="16" fill="#0f172a" stroke="#1d4ed8" stroke-width="2.5"></circle><circle r="8" fill="#1e293b"></circle><circle r="3.5" fill="#60a5fa"></circle><path d="M-7 0h14M0-7v14" stroke="#94a3b8" stroke-width="1.5"></path></g> <g transform="translate(242 112)"><circle r="16" fill="#0f172a" stroke="#1d4ed8" stroke-width="2.5"></circle><circle r="8" fill="#1e293b"></circle><circle r="3.5" fill="#60a5fa"></circle><path d="M-7 0h14M0-7v14" stroke="#94a3b8" stroke-width="1.5"></path></g> <path d="M180 32a42 42 0 1 0 0 50h14a52 52 0 1 1 0-50ZM94 44h82l-4 9H94Zm-4 18h80l-4 9H90Zm98-18h10v42h-10Z" fill="url(#etLogoAzul)" stroke="#1e40af" stroke-width="1"></path> </svg></i><span><b>EUROTRUCK</b><small data-en="PARTS · SERVICE">REPUESTOS · SERVICIOS</small></span></a>
+    <nav class="pro-nav et-nav" id="mainNav" aria-label="Navegación principal">
+      <a href="#inicio" class="nav-active" data-en="Home">Inicio</a>
+      <a href="#catalogo" data-en="Parts">Piezas</a>
+      <a href="#servicios" data-en="Services">Servicios</a>
+      <a href="#marcas" data-en="Brands">Marcas</a>
+      <a href="#faq" data-en="FAQ">Preguntas</a>
+      <a href="#contacto" data-en="Contact">Contacto</a>
+      <button id="staffPanelNavBtn" type="button" class="pro-staff" data-en="Staff Panel" style="display:none" onclick="openOrdersWindow()">Panel interno</button>
+      <button class="users-btn pro-staff" type="button" data-en="Users" style="display:none" onclick="openUsersPanel()">Usuarios</button>
+      <div class="pro-navx"><div class="pro-lang"><button type="button" data-lang="es" class="is-selected" onclick="setLanguage('es')">ES</button><button type="button" data-lang="en" onclick="setLanguage('en')">EN</button></div><button type="button" class="pro-btn pro-btn-g" onclick="onAuthButtonClick()" data-en="Business Access">Acceso empresa</button></div>
+    </nav>
+    <div class="pro-acc">
+      <div class="pro-lang language-switch" aria-label="Idioma"><button class="is-selected" id="langBtnEs" type="button" onclick="setLanguage('es')">ES</button><button id="langBtnEn" type="button" onclick="setLanguage('en')">EN</button></div>
+      <button class="pro-ico md-tema" id="mdTema" type="button" aria-label="Modo oscuro" title="Modo claro / oscuro"><svg class="sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg class="luna" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
+      <button class="auth-button pro-btn pro-btn-g" id="authButton" type="button" onclick="onAuthButtonClick()" aria-label="Acceso empresa"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6Z"/></svg><span id="authButtonLabel" data-en="Business Access">Acceso empresa</span></button>
+      <button class="cart-button pro-btn pro-btn-o" type="button" onclick="openCart()" aria-label="Carrito"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg><span class="pro-t" data-en="Cart">Carrito</span> <b id="cartCount">0</b></button>
+      <button class="pro-burger" type="button" onclick="document.getElementById('mainNav').classList.toggle('is-open')" aria-label="Menú"><span></span><span></span><span></span></button>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="pro-hero" id="inicio">
+  <div class="pro-bgs" id="heroMedia">
+    <img class="is-on" data-truck="scania" src="/img/sitio/5bc094ffcb0f.jpg" alt="" fetchpriority="high">
+    <img data-truck="mercedes" src="/img/sitio/3898b91c9e6c.jpg" alt="" loading="lazy">
+    <img data-truck="volvo" src="/img/sitio/c9812ef11654.jpg" alt="" loading="lazy">
+    <img data-truck="man" src="/img/sitio/ed78b8ca404a.jpg" alt="" loading="lazy">
+    <img data-truck="iveco" src="/img/sitio/95db6d9b83f3.jpg" alt="" loading="lazy">
+    
+    <div id="heroHots" hidden></div>
+  </div>
+  <div class="pro-w pro-hero-in">
+    <span class="pro-tag"><i></i><span data-en="Same-day dispatch in Santo Domingo">Despacho el mismo día en Santo Domingo</span></span>
+    <h1><span data-en="The right part for your truck,">La pieza correcta para tu camión,</span> <em data-en="today.">hoy mismo.</em></h1>
+    <p class="pro-sub" data-en="Over 42,000 genuine and OEM parts for Scania, Volvo, Mercedes-Benz, MAN, Iveco and DAF, with real stock and immediate delivery.">Más de 42.000 repuestos genuinos y OEM para Scania, Volvo, Mercedes-Benz, MAN, Iveco y DAF, con stock real y entrega inmediata.</p>
+    <form class="pro-buscar" id="proBuscar">
+      <div class="pro-btabs" role="tablist">
+        <button type="button" class="on" data-ph="Ej: pastillas de freno, filtro de aceite…" data-ph-en="E.g.: brake pads, oil filter…" data-en="Part name">Nombre de la pieza</button>
+        <button type="button" data-ph="Ej: 1.19150, 20532237…" data-ph-en="E.g.: 1.19150, 20532237…" data-en="Original no. (OE)">N.º original (OE)</button>
+        <button type="button" data-ph="Escribe o escanea el código de barras" data-ph-en="Type or scan the barcode" data-scan="1" data-en="Barcode">Código de barras</button>
+        <button type="button" data-ph="Escribe el chasis o VIN y Enter" data-ph-en="Type the chassis / VIN and Enter" data-chasis="1" data-en="Chassis / VIN">Chasis / VIN</button>
+      </div>
+      <div class="pro-brow">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input name="q" autocomplete="off" placeholder="Ej: pastillas de freno, filtro de aceite…" aria-label="Buscar pieza">
+        <button type="button" class="pro-scan" id="proScan" hidden aria-label="Escanear con la cámara"><svg viewBox="0 0 24 24"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M7 12h10"/></svg></button>
+        <button type="submit" class="pro-btn pro-btn-o" data-en="Search">Buscar</button>
+      </div>
+    </form>
+    <div class="pro-chips md-rapidos" aria-label="Búsquedas rápidas">
+      <span data-en="Most searched:">Lo más buscado:</span>
+      <button type="button" data-q="filtro" data-en="Filters">Filtros</button><button type="button" data-q="pastilla" data-en="Brake pads">Pastillas de freno</button><button type="button" data-q="embrague" data-en="Clutch">Embrague</button><button type="button" data-q="amortiguador" data-en="Shock absorbers">Amortiguadores</button><button type="button" data-q="faro" data-en="Lights">Luces</button>
+    </div>
+  </div>
+  <div class="pro-stats">
+    <div class="pro-w et-stats">
+      <div><b>42.000+</b><span data-en="parts in catalog">piezas en catálogo</span></div>
+      <div><b>6</b><span data-en="European brands">marcas europeas</span></div>
+      <div><b>24 h</b><span data-en="rescue &amp; mobile workshop">rescate y taller móvil</span></div>
+      <div><b data-en="Today">Hoy</b><span data-en="dispatch in Santo Domingo">despacho en Santo Domingo</span></div>
+      <div class="pro-dots">
+        <p class="pro-cap"><b id="heroBrand">SCANIA</b> <span id="heroCap"></span></p>
+        <div id="heroTabs" role="tablist">
+          <button data-truck="mercedes" role="tab"><span>Mercedes</span><i></i></button>
+          <button data-truck="volvo" role="tab"><span>Volvo</span><i></i></button>
+          <button data-truck="man" role="tab"><span>MAN</span><i></i></button>
+          <button data-truck="iveco" role="tab"><span>Iveco</span><i></i></button>
+          <button data-truck="scania" class="is-on" role="tab"><span>Scania</span><i></i></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="pro-marcas" id="marcas">
+  <div class="pro-w"><small data-en="PARTS FOR">PIEZAS PARA</small><button data-b="Scania">SCANIA</button><button data-b="Volvo">VOLVO</button><button data-b="Mercedes-Benz">MERCEDES-BENZ</button><button data-b="MAN">MAN</button><button data-b="Iveco">IVECO</button><button data-b="DAF">DAF</button></div>
+</div>
+
+<section class="pro-sec" id="categorias">
+  <div class="pro-w">
+    <div class="pro-cab"><div><span class="pro-k" data-en="Categories">Categorías</span><h2 data-en="Find the part by system">Encuentra la pieza por sistema</h2></div><p class="pro-lead" data-en="Pick the truck system and go straight to the parts we have in stock, with their original number.">Elige el sistema del camión y ve directo a las piezas que tenemos en stock, con su número original.</p></div>
+    <div class="pro-bento" id="proCats"></div>
+  </div>
+</section>
+
+<section class="pro-sec pro-sec--t0" id="destacados">
+  <div class="pro-w">
+    <div class="pro-cab"><div><span class="pro-k" data-en="In stock now">En stock ahora</span><h2 data-en="Featured parts">Piezas destacadas</h2></div><a class="pro-btn pro-btn-w" href="#catalogo" data-en="See full catalog →">Ver todo el catálogo →</a></div>
+    <div class="pro-fila" id="proDest"></div>
+  </div>
+</section>
+
+<section class="pro-serv" id="servicios">
+  <div class="pro-foto"><img src="/img/sitio/2fdac60ad3b2.jpg" alt="" loading="lazy"><a class="pro-badge" href="tel:8099499406"><b>24h</b><span><span data-en="Rescue &amp; mobile workshop">Rescate y taller móvil</span><br><strong>(809) 949-9406</strong></span></a></div>
+  <div class="pro-txt">
+    <span class="pro-k" data-en="Services">Servicios</span>
+    <h2><span data-en="The road doesn't stop.">La ruta no se detiene.</span><br><span data-en="Neither does your operation.">Tu operación tampoco.</span></h2>
+    <p class="pro-lead" data-en="From the part to the installation: everything in one place.">Desde la pieza hasta la instalación: todo en un solo lugar.</p>
+    <a class="pro-paso" href="#catalogo"><i>01</i><div><h4 data-en="Parts sales">Venta de repuestos</h4><p data-en="Certified stock of genuine parts and OEM alternatives for all European lines.">Stock certificado de piezas genuinas y alternativas OEM para todas las líneas europeas.</p></div></a>
+    <a class="pro-paso" href="tel:8095911222"><i>02</i><div><h4 data-en="Preventive &amp; corrective maintenance">Mantenimiento preventivo y correctivo</h4><p data-en="Computer diagnostics, engine, brakes, transmission and suspension.">Diagnóstico por computadora, motor, frenos, transmisión y suspensión.</p></div></a>
+    <a class="pro-paso" href="tel:8099499406"><i>03</i><div><h4 data-en="24-hour rescue">Rescate 24 horas</h4><p data-en="Mobile workshop to your yard or the road, wherever your truck is.">Taller móvil a tu patio o a la carretera, donde esté tu camión.</p></div></a>
+    <a class="pro-paso" href="#registro"><i>04</i><div><h4 data-en="Nationwide shipping">Envíos a todo el país</h4><p data-en="Parts imported from Europe and Brazil, shipped by Caribe Express.">Repuestos importados de Europa y Brasil, enviados por Caribe Express.</p></div></a>
+  </div>
+</section>
+
+<!-- piezas internas que el código usa (búsqueda por chasis) -->
+<input type="hidden" id="heroChasis">
+<section class="et-section et-systems" id="sistemas" hidden><div id="sys3d"></div><div id="sysTip" hidden></div><div id="sysGrid"></div></section>
+<div hidden aria-hidden="true"><div id="brandGrid"></div><div class="marquee-track" id="marqueeTrack"></div></div>
+
+<section class="et-section catalog-section" id="catalogo">
+  <div class="et-wrap">
+    <header class="et-sec-head et-sec-head--row">
+      <div>
+        <span class="pro-k" data-en="Full catalog">Catálogo completo</span>
+        <h2 data-en="Parts catalog">Catálogo de repuestos</h2>
+      </div>
+      <button type="button" class="et-btn et-btn--ghost" onclick="EPC.abrir()" data-en="Search by chassis (3D)">Buscar por chasis (3D)</button>
+    </header>
+    <div class="catalog-toolbar">
+      <div class="catalog-search et-search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="text" id="catalogSearch" autocomplete="off" data-en-placeholder="Reference, original number (OE), barcode or description…" placeholder="Referencia, número original (OE), código de barras o descripción…">
+        <button type="button" class="scan-camera-btn" title="Escanear código con la cámara" onclick="openBarcodeScanner(code=>{ document.getElementById('catalogSearch').value = code; searchTerm = code; visibleCount = PAGE_SIZE; renderProducts(); closeBarcodeScanner(); })"><svg viewBox="0 0 24 24"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M7 12h10"/></svg></button>
+      </div>
+    </div>
+    <div class="filter-row">
+      <div class="filter-group" id="brandFilters">
+        <span data-en="BRANDS">MARCAS</span>
+        <button class="filter-chip is-active" data-filter="Todas" data-en="All brands">Todas</button>
+      </div>
+    </div>
+    <div class="pro-sischip" id="proSisChip" hidden></div>
+    <div class="catalog-meta"><span id="catalogCount">artículos</span><span data-en="Certified stock">Stock certificado</span></div>
+    <div class="quick-sale-bar" id="quickSaleBar" style="display:none;">
+      <span class="quick-sale-label">➖ Venta rápida — escanea el código, revisa y presiona <b>Enter</b> otra vez para eliminar</span>
+      <div class="quick-sale-inputs">
+        <input type="text" id="quickSaleScanInput" placeholder="Código, SKU, GTIN o código Zebra" autocomplete="off">
+        <input type="number" id="quickSaleQtyInput" min="1" value="1" title="Cantidad a eliminar">
+        <button class="mini-btn mini-btn--del" onclick="quickSaleFromBar()">🗑 Eliminar</button>
+      </div>
+      <div class="quick-sale-aviso" id="quickSaleAviso" hidden></div>
+    </div>
+    <div class="product-grid" id="productGrid"></div>
+    <div class="empty-catalog" id="emptyCatalog" style="display:none;" data-en="We couldn't find parts matching those filters. Write to us and we'll help you find it.">No encontramos piezas con esos filtros. Escríbenos y te ayudamos a ubicarla.</div>
+    <div class="catalog-loadmore" id="catalogLoadMore" style="display:none;"><button class="et-btn et-btn--ghost" onclick="loadMoreProducts()" data-en="Load more items">Cargar más artículos</button></div>
+  </div>
+</section>
+
+<section class="et-section registration-section" id="registro">
+  <div class="et-wrap et-reg">
+    <div class="et-reg-copy">
+      <span class="pro-k" data-en="Quick order">Pedido rápido</span>
+      <h2 data-en="Register your company for parts orders">Registra tu empresa para pedidos de piezas</h2>
+      <p data-en="We only need this information to process your dispatches and quotes right away.">Solo necesitamos estos datos para procesar tus despachos y cotizaciones de inmediato.</p>
+      <ul class="et-checks">
+        <li data-en="Priority attention and same-day dispatch">Atención prioritaria y despacho el mismo día</li>
+        <li data-en="Workshop or on-site installation">Instalación en taller o a domicilio</li>
+        <li data-en="Quote by WhatsApp in minutes">Cotización por WhatsApp en minutos</li>
+      </ul>
+    </div>
+    <form class="reg-form et-card" id="regForm">
+      <div class="et-row2">
+        <div class="field"><label data-en="Company or fleet *">Empresa o flota <em>*</em></label><input type="text" id="f-company" required maxlength="120"></div>
+        <div class="field"><label data-en="Tax ID (RNC)">RNC</label><input type="text" id="f-rnc" maxlength="20"></div>
+      </div>
+      <div class="et-row2">
+        <div class="field"><label data-en="Phone / WhatsApp *">Teléfono / WhatsApp <em>*</em></label><input type="tel" id="f-phone" required maxlength="25"></div>
+        <div class="field"><label data-en="Email">Correo</label><input type="email" id="f-email" maxlength="120"></div>
+      </div>
+      <div class="field"><label data-en="Main truck brand">Marca de camión principal</label>
+        <select id="f-brand"><option>Scania</option><option>Volvo</option><option>Mercedes-Benz</option><option>MAN</option><option>Iveco</option><option>DAF</option><option data-en="Multi-fleet / All">Multi-flota / Todas</option></select>
+      </div>
+      <div class="field"><label data-en="Parts you need (optional)">Piezas que necesitas (opcional)</label><textarea id="f-parts" maxlength="1500" data-en-placeholder="E.g.: brake pads, air filter…" placeholder="Ej: pastillas de freno, filtro de aire…"></textarea></div>
+      <label class="field-check"><input type="checkbox" id="f-service"> <span data-en="I also need mechanical service or on-site installation">También necesito servicio mecánico o instalación a domicilio</span></label>
+      <button type="submit" class="submit-button et-btn et-btn--accent et-btn--block" data-en="Send request via WhatsApp">Enviar solicitud por WhatsApp</button>
+      <p class="reg-note" data-en="A Eurotruck advisor will review your request and contact you directly.">Un asesor de Eurotruck revisará tu solicitud y te contactará directamente.</p>
+    </form>
+  </div>
+</section>
+
+<section class="et-section faq-section" id="faq">
+  <div class="et-wrap et-faq">
+    <div class="et-faq-side">
+      <span class="pro-k" data-en="FAQ">Preguntas frecuentes</span>
+      <h2 data-en="Everything you need to know">Todo lo que necesitas saber</h2>
+      <p data-en="If you can't find your answer, an advisor will guide you based on your fleet.">Si no encuentras tu respuesta, un asesor te orienta según tu flota.</p>
+      <a class="et-btn et-btn--ghost" href="https://wa.me/18098930258" target="_blank" rel="noopener" data-en="Talk to an advisor">Hablar con un asesor</a>
+    </div>
+    <div class="faq-main">
+      <div class="faq-search et-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="text" data-en-placeholder="Search questions…" placeholder="Buscar en preguntas (ej: Caribe Express, grúa, marcas…)"></div>
+      <div class="faq-list" id="faqList"></div>
+    </div>
+  </div>
+</section>
+
+<section class="pro-cta"><div><h2 data-en="Can't find your part? We'll quote it in minutes.">¿No encuentras tu pieza? Te la cotizamos en minutos.</h2><p data-en="Send us the original number or a photo on WhatsApp.">Mándanos el número original o una foto por WhatsApp.</p></div><a class="pro-btn pro-btn-w pro-btn-xl" href="https://wa.me/18098930258" target="_blank" rel="noopener" data-en="Quote on WhatsApp →">Cotizar por WhatsApp →</a></section>
+</main>
+
+<footer class="pro-ft site-footer" id="contacto">
+  <div class="pro-w pro-ft-grid">
+    <div><a class="pro-logo" href="#inicio"><i class="pro-mk"><svg class="et-logo-clasico" viewBox="0 0 320 180" role="img" aria-hidden="true"> <defs><linearGradient id="etLogoAzul2" x1="0%" y1="0%" x2="100%" y2="100%"> <stop offset="0%" stop-color="#60a5fa"></stop><stop offset="48%" stop-color="#2563eb"></stop><stop offset="100%" stop-color="#1e40af"></stop> </linearGradient></defs> <path d="M30 86h170V56h65l13 36h12v8h-8v12h-20c0 10-8 18-20 18s-20-8-20-18h-57c0 10-8 18-20 18s-20-8-20-18h-10c0 10-8 18-20 18s-20-8-20-18H40V94H30Z" fill="url(#etLogoAzul2)" stroke="#1d4ed8" stroke-width="1.5" stroke-linejoin="round"></path> <path d="M212 62h43l8 22h-51Z" fill="#fff" opacity=".95"></path> <g transform="translate(95 112)"><circle r="16" fill="#0f172a" stroke="#1d4ed8" stroke-width="2.5"></circle><circle r="8" fill="#1e293b"></circle><circle r="3.5" fill="#60a5fa"></circle><path d="M-7 0h14M0-7v14" stroke="#94a3b8" stroke-width="1.5"></path></g> <g transform="translate(145 112)"><circle r="16" fill="#0f172a" stroke="#1d4ed8" stroke-width="2.5"></circle><circle r="8" fill="#1e293b"></circle><circle r="3.5" fill="#60a5fa"></circle><path d="M-7 0h14M0-7v14" stroke="#94a3b8" stroke-width="1.5"></path></g> <g transform="translate(242 112)"><circle r="16" fill="#0f172a" stroke="#1d4ed8" stroke-width="2.5"></circle><circle r="8" fill="#1e293b"></circle><circle r="3.5" fill="#60a5fa"></circle><path d="M-7 0h14M0-7v14" stroke="#94a3b8" stroke-width="1.5"></path></g> <path d="M180 32a42 42 0 1 0 0 50h14a52 52 0 1 1 0-50ZM94 44h82l-4 9H94Zm-4 18h80l-4 9H90Zm98-18h10v42h-10Z" fill="url(#etLogoAzul2)" stroke="#1e40af" stroke-width="1"></path> </svg></i><span><b>EUROTRUCK</b><small data-en="PARTS · SERVICE">REPUESTOS · SERVICIOS</small></span></a>
+      <p data-en="Parts and service for European trucks in the Dominican Republic.">Repuestos y servicio para camiones europeos en República Dominicana.</p>
+      <div class="pro-soc"><a href="https://www.facebook.com/p/Eurotruck-100069794508624/?locale=es_LA" target="_blank" rel="noreferrer" aria-label="Facebook"><svg viewBox="0 0 24 24"><path d="M14 8h3V4h-3c-2.8 0-4 1.8-4 4.3V10H7v4h3v8h4v-8h3l1-4h-4V8.6c0-.4.3-.6.6-.6Z"/></svg></a><a href="https://www.instagram.com/eurotrucksrl_rd/" target="_blank" rel="noreferrer" aria-label="Instagram"><svg viewBox="0 0 24 24" class="st"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/></svg></a><a href="https://maps.google.com/?q=Santo+Domingo,+Republica+Dominicana" target="_blank" rel="noreferrer" aria-label="Ubicación"><svg viewBox="0 0 24 24" class="st"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/></svg></a></div></div>
+    <div><h5 data-en="Contact">Contacto</h5><a href="tel:8098930258"><span data-en="Quotes">Cotizaciones</span> (809) 893-0258</a><a href="tel:8099499406"><span data-en="24h rescue">Rescate 24h</span> (809) 949-9406</a><a href="tel:8095911222"><span data-en="Office">Oficina</span> (809) 591-1222</a><a href="mailto:eurotruckcxa@yahoo.com">eurotruckcxa@yahoo.com</a></div>
+    <div><h5 data-en="Parts">Piezas</h5><a href="#catalogo" data-en="Catalog">Catálogo</a><a href="#categorias" data-en="Categories">Categorías</a><a href="#marcas" data-en="Brands">Marcas</a></div>
+    <div><h5 data-en="Company">Empresa</h5><a href="#servicios" data-en="Services">Servicios</a><a href="#faq" data-en="FAQ">Preguntas</a><a href="#registro" data-en="Register company">Registrar empresa</a></div>
+  </div>
+  <div class="pro-w pro-ft-bot"><span data-en="© 2026 EUROTRUCK — European precision. Local response.">© 2026 EUROTRUCK — Precisión europea. Respuesta local.</span><span>Santo Domingo, República Dominicana</span></div>
+  <div class="pro-w"><div id="footerBackupSection" class="footer-backup-section" style="display:none;">
+    <span class="footer-backup-label">Copia de seguridad de los datos (solo alberto)</span>
+    <button class="footer-backup-btn" onclick="downloadFullBackup()">Backup</button>
+    <input type="file" id="backupRestoreInput" accept=".json" style="display:none" onchange="handleBackupRestore(event)">
+    <button class="footer-backup-btn" onclick="document.getElementById('backupRestoreInput').click()">Restaurar</button>
+  </div></div>
+</footer>
+
+<!-- compatibilidad con el código existente (carrusel anterior) -->
+<div hidden aria-hidden="true"><button id="fleetPrev"></button><button id="fleetNext"></button><span id="fleetTitle"></span><p id="fleetCaption"></p></div>
+
+<!-- EPC: catálogo electrónico estilo concesionario -->
+<div class="et-epc mx" id="epcOverlay" role="dialog" aria-modal="true" aria-label="Catálogo electrónico de piezas" hidden>
+  <header class="mx-top">
+    <div class="mx-logo"><b>EPC</b><span>EUROTRUCK</span></div>
+    <form class="mx-vin" id="epcVinForm"><label for="epcVin">Chasis / VIN</label><input id="epcVin" autocomplete="off" spellcheck="false" maxlength="24" placeholder="Escribe el chasis y Enter"><button type="submit" data-en="Identify">Identificar</button></form>
+    <form class="mx-pn" id="epcPnForm"><label for="epcPn" data-en="Part no.">N.º de pieza</label><input id="epcPn" autocomplete="off" spellcheck="false" placeholder="Original, SKU o GTIN"><button type="submit" data-en="Search">Buscar</button></form>
+    <button type="button" class="mx-cesta" id="epcCestaBtn"><span data-en="Order list">Lista de pedido</span> <b id="epcCestaN">0</b></button>
+    <button class="mx-close" type="button" onclick="EPC.cerrar()" aria-label="Cerrar">✕</button>
+  </header>
+  <div class="mx-veh" id="epcTruck"></div>
+  <div class="mx-body">
+    <nav class="mx-tree" aria-label="Grupos">
+      <div class="mx-tree-head"><span data-en="GROUPS">GRUPOS</span><input id="epcFind" placeholder="Filtrar…" autocomplete="off"></div>
+      <div class="mx-tree-list" id="epcTree"></div>
+    </nav>
+    <section class="mx-main mx-list">
+      <div class="mx-ill-head" id="epcCrumbs"></div>
+      <div class="mx-table-wrap" id="epcList"></div>
+      <div hidden><div id="epcLamina"></div><div id="epc3d"></div><div id="epcTip"></div><div id="epcIllNote"></div></div>
+    </section>
+    <aside class="mx-side mx-inv" id="epcSide"></aside>
+  </div>
+</div>
+
+
+<!-- Product detail modal -->
+<div class="overlay" id="productOverlay" onclick="if(event.target===this) closeProductModal()">
+  <div class="modal-box product-detail-box" id="productDetailContent">
+    <button class="modal-close" onclick="closeProductModal()" aria-label="Cerrar">✕</button>
+  </div>
+</div>
+
+<!-- Zoom lightbox -->
+<div class="zoom-overlay" id="zoomOverlay" onclick="closeZoom()">
+  <button class="zoom-close" onclick="event.stopPropagation();closeZoom()" aria-label="Cerrar">✕</button>
+  <img id="zoomImage" src="" alt="" onclick="event.stopPropagation();cycleZoom()">
+  <span class="zoom-hint" data-en="Tap the photo to zoom in / out">Toca la foto para acercar / alejar</span>
+</div>
+
+<!-- Escáner de código de barras con la cámara del celular (o webcam) -->
+<div class="zoom-overlay" id="barcodeScanOverlay" onclick="if(event.target===this) closeBarcodeScanner()">
+  <button class="zoom-close" onclick="closeBarcodeScanner()" aria-label="Cerrar">✕</button>
+  <div class="barcode-scan-box">
+    <video id="barcodeScanVideo" autoplay playsinline muted></video>
+    <div class="barcode-scan-frame"></div>
+  </div>
+  <span class="zoom-hint" id="barcodeScanHint">Apunta la cámara al código de barras</span>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Login modal -->
+<div class="overlay" id="loginOverlay" onclick="if(event.target===this) closeLogin()">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeLogin()" aria-label="Cerrar">✕</button>
+    <h3 data-en="Eurotruck Internal Access">Acceso interno Eurotruck</h3>
+    <p class="modal-sub" data-en="For the sales and warehouse team. Customers don't need to log in to get a quote.">Para el equipo de ventas y almacén. Los clientes no necesitan iniciar sesión para cotizar.</p>
+    <form id="loginForm" onsubmit="handleLogin(event); return false">
+      <div class="field"><label data-en="Username">Usuario</label><input type="text" id="loginUser" autocomplete="username" required></div>
+      <div class="field"><label data-en="Password">Contraseña</label><input type="password" id="loginPass" autocomplete="current-password" required></div>
+      <button type="submit" class="submit-button" data-en="Log in">Entrar</button>
+    </form>
+    <p class="login-hint" id="loginError" style="display:none;color:#ff9aa6;background:rgba(255,86,101,.08);border-color:rgba(255,86,101,.3);" data-en="Incorrect username or password.">Usuario o contraseña incorrectos.</p>
+    <p class="login-hint" data-en="This login is basic protection meant for your team — it is not a banking-grade security system. Anyone with technical knowledge could inspect it in the page's code.">Este acceso es una protección básica pensada para tu equipo — no es un sistema de seguridad bancario. Cualquier persona con conocimientos técnicos podría inspeccionarlo en el código de la página.</p>
+  </div>
+</div>
+
+<!-- Cart drawer (left side, small) -->
+<div class="overlay is-drawer" id="cartOverlay" onclick="if(event.target===this) closeCart()">
+  <div class="drawer-panel">
+    <div class="drawer-head">
+      <h3 data-en="Your cart">Tu carrito</h3>
+      <button class="modal-close" style="position:static;" onclick="closeCart()" aria-label="Cerrar">✕</button>
+    </div>
+    <div id="cartLines"></div>
+    <div class="cart-summary" id="cartSummary" style="display:none;">
+      <p data-en="When you're done, enter your details, download your quote's PDF and we'll send it to Eurotruck.">Al terminar, coloca tus datos, descarga el PDF de tu cotización y la enviamos a Eurotruck.</p>
+      <button class="submit-button" onclick="proceedToRegistration()"><span data-en="Finish">Terminar</span> <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></button>
+    </div>
+  </div>
+</div>
+
+<!-- Orders / Quotations window (staff) -->
+<div class="overlay" id="ordersOverlay" onclick="if(event.target===this) closeOrdersWindow()">
+  <div class="modal-box staff-panel ord-panel">
+    <button class="modal-close" onclick="closeOrdersWindow()" aria-label="Cerrar">✕</button>
+    <div class="usd-rate-badge" id="usdRateBadge" onclick="promptManualUsdRate()" title="Click para editar manualmente"></div>
+    <div class="inv-breadcrumb">EUROTRUCK / COTIZACIONES</div>
+    <h3>Cotizaciones <span id="staffUserTag" style="color:#8ee9c3;font-size:.7rem;"></span></h3>
+    <p class="modal-sub">Revisa existencias, ajusta cantidades y precios, y genera el PDF final.</p>
+    <div class="staff-nav">
+      <button onclick="goToMainSite()">🏠 Página principal</button>
+      <button onclick="showTodaySales()">↘ Venta del día</button>
+      <button onclick="refreshOrdersPanel()">↻ Actualizar</button>
+      <button id="goInventoryBtn" onclick="openInventoryWindow()" style="display:none;">Ir a Inventario →</button>
+      <button id="goReceivingBtn" onclick="openReceivingPanel()" style="display:none;">📦 Recepción de mercancía</button>
+      <button class="users-btn" onclick="openUsersPanel()" style="display:none;">👥 Usuarios</button>
+      <button onclick="logout()">⇥ Salir</button>
+    </div>
+
+    <div class="ord-tabs">
+      <button type="button" class="ord-tab-card is-active" id="ordersViewActiveBtn" onclick="setOrdersView('active')">
+        <span class="ord-tab-icon">📋</span>
+        <span class="ord-tab-text"><b>Cotizaciones</b><small>Pendientes y atendidas</small></span>
+        <span class="ord-tab-count" id="ordersActiveCount">0</span>
+      </button>
+      <button type="button" class="ord-tab-card" id="ordersViewHistoryBtn" onclick="setOrdersView('history')">
+        <span class="ord-tab-icon">🗄</span>
+        <span class="ord-tab-text"><b>Historial</b><small>Cotizaciones archivadas</small></span>
+        <span class="ord-tab-count" id="ordersHistoryCount">0</span>
+      </button>
+    </div>
+
+    <div id="ordersGrid" class="ord-list"></div>
+    <div class="panel-empty" id="ordersEmpty" style="display:none;">Aún no hay cotizaciones aquí.</div>
+  </div>
+</div>
+
+<!-- Quotation detail (editable prices) -->
+<div class="overlay" id="quoteDetailOverlay" onclick="if(event.target===this) closeQuoteDetail()">
+  <div class="modal-box quote-detail-box" id="quoteDetailContent">
+    <button class="modal-close" onclick="closeQuoteDetail()" aria-label="Cerrar">✕</button>
+  </div>
+</div>
+
+<!-- Recepción de mercancía: bucle de escaneo continuo hasta "Cerrar Entrada" -->
+<div class="overlay" id="receivingOverlay" onclick="if(event.target===this) closeReceivingPanel()">
+  <div class="modal-box staff-panel">
+    <button class="modal-close" onclick="closeReceivingPanel()" aria-label="Cerrar">✕</button>
+    <div class="inv-breadcrumb">EUROTRUCK / RECEPCIÓN DE MERCANCÍA</div>
+    <h3>Recepción de mercancía <span id="receivingCount" style="color:#8ee9c3;font-size:.7rem;"></span></h3>
+    <p class="modal-sub">Escanea todo lo que va llegando — la sesión sigue abierta hasta que presiones "Cerrar Entrada". Ahí se suma todo al inventario, se registra en el Kardex y se descarga el Excel de verificación agrupado por ubicación.</p>
+    <div class="staff-nav">
+      <button onclick="goToMainSite();closeReceivingPanel()">🏠 Página principal</button>
+      <button onclick="closeReceivingPanel();openOrdersWindow()">Cotizaciones</button>
+      <button onclick="closeReceivingPanel();openInventoryWindow()">Ir a Inventario →</button>
+      <button id="closeEntryBtn" class="mini-btn mini-btn--wa" onclick="closeReceivingEntry()" disabled>✔ Cerrar Entrada</button>
+      <button onclick="logout()">⇥ Salir</button>
+    </div>
+    <div class="scan-box">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8ee9c3" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M11 5v14M15 5v14"/></svg>
+      <input type="text" id="receivingScanInput" placeholder="Referencia, SKU, GTIN o código Zebra — escanea para agregar" autocomplete="off">
+      <button type="button" class="scan-camera-btn" title="Escanear código de barras con la cámara" onclick="openBarcodeScanner(code=>{ closeBarcodeScanner(); submitReceivingScan(code); })">📷</button>
+    </div>
+    <div class="inv-count-list-wrap">
+      <div class="inv-section-kicker">SESIÓN ACTIVA — SE SUMA AL CERRAR ENTRADA</div>
+      <div id="receivingItemsList" class="inv-count-list"></div>
+    </div>
+    <div class="inv-count-list-wrap">
+      <div class="inv-section-kicker">KARDEX — ENTRADAS CERRADAS</div>
+      <div id="receivingKardexList" class="inv-count-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Article detail (ficha de artículo, se abre al tocar un artículo del catálogo) -->
+<div class="overlay" id="articleDetailOverlay" onclick="if(event.target===this) closeArticleDetail()">
+  <div class="modal-box staff-panel art-panel" id="articleDetailContent">
+    <button class="modal-close" onclick="closeArticleDetail()" aria-label="Cerrar">✕</button>
+  </div>
+</div>
+
+<!-- Add new article (formulario completo con todos los datos de un artículo normal) -->
+<div class="overlay" id="addArticleOverlay" onclick="if(event.target===this) closeAddArticleForm()">
+  <div class="modal-box staff-panel art-panel" id="addArticleContent">
+    <button class="modal-close" onclick="closeAddArticleForm()" aria-label="Cerrar">✕</button>
+  </div>
+</div>
+
+<!-- Inventory / Warehouse window (alberto — admin only) -->
+<div class="overlay" id="inventoryOverlay" onclick="if(event.target===this) closeInventoryWindow()">
+  <div class="modal-box staff-panel inv-panel">
+    <button class="modal-close" onclick="closeInventoryWindow()" aria-label="Cerrar">✕</button>
+    <div class="inv-breadcrumb">EUROTRUCK / ALMACÉN</div>
+    <h3 class="inv-mega-title">EUROTRUCK INVENTARIO</h3>
+    <p class="modal-sub">Escanea para sumar una unidad automáticamente o cambia a entrada manual. La ubicación activa se aplica a cada registro.</p>
+    <div class="staff-nav">
+      <button onclick="goToMainSite()">🏠 Página principal</button>
+      <button onclick="backToOrders()">Cotizaciones</button>
+      <button onclick="refreshInventoryPanel()">↻ Actualizar</button>
+      <button onclick="closeInventoryWindow();openReceivingPanel()">📦 Recepción de mercancía</button>
+      <button onclick="logout()">⇥ Salir</button>
+    </div>
+
+    <div class="inv-stats-grid">
+      <div class="inv-stat-card">
+        <button class="inv-dl-btn" onclick="downloadCountedXlsx()" title="Descargar inventario">⬇</button>
+        <span class="inv-stat-label">Artículos contados</span>
+        <b id="statCountedItems">0</b>
+        <a onclick="downloadCountedXlsx()">Descargar inventario</a>
+        <input type="file" id="inventoryUploadInput" accept=".xlsx" style="display:none" onchange="handleInventoryUpload(event)">
+        <a class="inv-upload-link" onclick="document.getElementById('inventoryUploadInput').click()">⬆ Subir inventario</a>
+      </div>
+      <div class="inv-stat-card">
+        <span class="inv-stat-label">Unidades en almacén</span>
+        <b id="statUnidadesAlmacen">0</b>
+      </div>
+      <div class="inv-stat-card inv-stat-card--warn">
+        <button class="inv-dl-btn" onclick="downloadLowStockCsv()" title="Descargar pedido">⬇</button>
+        <span class="inv-stat-label">Pedido bajo stock</span>
+        <b id="statLowStock">0</b>
+        <a onclick="downloadLowStockCsv()">Descargar pedido</a>
+      </div>
+      <div class="inv-stat-card">
+        <span class="inv-stat-label">📍 Área activa</span>
+        <b id="statAreaActiva">1 / 1</b>
+      </div>
+    </div>
+
+    <div class="inv-section-box">
+      <div class="inv-section-kicker">01 / ÁREA DE CONTEO</div>
+      <h4>Ubicación activa</h4>
+      <p class="inv-section-sub">Selecciona o agrega el tramo y el estante antes de escanear. Cada lectura se guardará automáticamente en esta área hasta que la cambies.</p>
+      <div class="inv-area-row">
+        <select id="areaSelect" onchange="setActiveAreaIndex(this.value)"></select>
+        <button class="mini-btn mini-btn--del" onclick="removeActiveArea()">🗑 Eliminar área</button>
+        <button class="mini-btn mini-btn--del" onclick="clearActiveCount()">⟲ Borrar conteo</button>
+        <div class="inv-area-fields">
+          <label class="inv-piso-label">Piso<select id="pisoInput" onchange="commitPiso(this.value)">
+            <option value="1">Piso 1</option>
+            <option value="2">Piso 2</option>
+            <option value="3">Piso 3</option>
+            <option value="4">Piso 4</option>
+          </select></label>
+          <label>Tramo<input type="text" id="tramoInput" placeholder="T04"></label>
+          <label>Estante<input type="text" id="estanteInput" placeholder="2A1"></label>
+        </div>
+      </div>
+      <p class="inv-section-sub" style="margin-top:6px;">📍 El <b>Piso</b> se queda seleccionado mientras vayas escaneando — no hay que tocarlo hasta que cambies de piso de verdad.</p>
+      <button class="mini-btn" onclick="addCountArea()">+ Agregar otra área</button>
+      <button class="mini-btn" onclick="organizarUbicaciones()" title="Arma la lista con las ubicaciones de los artículos, ordenada y sin repetidas">⇅ Organizar ubicaciones</button>
+      <button class="mini-btn" onclick="migrarPiso2()" title="Marca Piso 2 en todos los artículos ya registrados que todavía no tienen piso asignado">📍 Marcar Piso 2 a lo ya registrado</button>
+    </div>
+
+    <div class="inv-section-box">
+      <div class="inv-section-kicker">02 / ENTRADA</div>
+      <div class="inv-entry-head">
+        <h4>Registrar artículos</h4>
+        <button class="mini-btn" onclick="scrollToScanHistory()">↻ Últimos ingresos</button>
+      </div>
+      <div class="inv-mode-toggle">
+        <button type="button" id="modeAutoBtn" class="inv-mode-btn is-active" onclick="setScanMode('auto')">
+          <b>Escaneo automático</b><small>Cada lectura suma +1</small>
+        </button>
+        <button type="button" id="modeManualBtn" class="inv-mode-btn" onclick="setScanMode('manual')">
+          <b>Entrada manual</b><small>Busca y escribe la cantidad</small>
+        </button>
+      </div>
+      <div class="scan-box">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8ee9c3" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M11 5v14M15 5v14"/></svg>
+        <input type="text" id="scanInput" placeholder="Referencia, SKU o GTIN — escanea varias veces: suma automáticamente" autocomplete="off">
+        <button type="button" class="scan-camera-btn" title="Escanear código de barras con la cámara" onclick="openBarcodeScanner(code=>{ closeBarcodeScanner(); submitScanCode(code); })">📷</button>
+        <input type="number" id="manualQtyInput" min="1" value="1" style="display:none;" placeholder="Cant.">
+        <button id="manualRegisterBtn" class="mini-btn mini-btn--wa" style="display:none;" onclick="manualRegisterFromInputs()">Registrar</button>
+      </div>
+    </div>
+
+    <div class="inv-count-list-wrap">
+      <div class="inv-section-kicker" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+        <span>ARTÍCULOS CONTADOS EN ESTA ÁREA <span id="areaCountedTag" style="color:#8ee9c3;"></span></span>
+        <button id="closeAreaEntryBtn" class="mini-btn mini-btn--wa" onclick="closeAreaEntry()" disabled>✔ Cerrar Entrada</button>
+      </div>
+      <div id="countedItemsList" class="inv-count-list"></div>
+    </div>
+
+    <details class="inv-count-list-wrap low-stock-details" id="lowStockDetails" ontoggle="try{localStorage.setItem('et_lowstock_open', this.open ? '1' : '0')}catch(e){}">
+      <summary class="inv-section-kicker" style="color:#ff8a93;cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;">
+        <span class="ls-arrow">▶</span> ⚠ PEDIDO BAJO STOCK <span style="color:#8b96ab;font-weight:500;letter-spacing:0;text-transform:none">— toca para abrir / cerrar</span>
+      </summary>
+      <div id="lowStockList" class="inv-count-list"></div>
+      <div id="lowStockPagination" class="inv-pagination"></div>
+    </details>
+
+    <div class="inv-section-box inv-salida-box">
+      <div class="inv-section-kicker">SALIDA POR VENTA</div>
+      <h4>Descontar del inventario</h4>
+      <p class="inv-section-sub">Escanea o escribe el SKU después de vender una pieza. Solo un administrador puede registrar la salida.</p>
+      <div class="inv-salida-row">
+        <label>SKU, código Zebra o barcode<input type="text" id="salidaSkuInput" placeholder="Ej. 1.00739"></label>
+        <label class="inv-salida-qty">Cantidad<input type="number" id="salidaQtyInput" min="1" value="1"></label>
+        <button class="mini-btn mini-btn--wa" onclick="registerSalida()">↘ Registrar salida</button>
+      </div>
+    </div>
+
+    <div class="inv-catalog-head">
+      <div>
+        <h4>Catálogo completo</h4>
+        <span id="catalogCountLine" class="inv-section-sub"></span>
+      </div>
+      <div class="inv-catalog-actions">
+        <button class="mini-btn" onclick="downloadCatalogCsv()">⬇ Descargar Excel</button>
+        <button class="mini-btn mini-btn--wa" onclick="openAddArticleForm()">+ Agregar nuevo</button>
+      </div>
+    </div>
+    <div class="inv-search-box">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#c1d8ff" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input type="text" id="invSearchInput" placeholder="Referencia, GTIN, descripción, marca o aplicación">
+    </div>
+    <div id="inventoryCardList" class="inv-card-list"></div>
+    <div class="inv-pagination" id="invPagination"></div>
+
+    <div class="section-heading" style="margin-top:28px;">03 / RESUMEN — Artículos contados</div>
+    <div class="inv-report-box">
+      <div class="inv-report-head">
+        <span class="inv-section-kicker">REPORTE</span>
+        <button class="mini-btn" onclick="printActiveReport()">🖶 Imprimir área activa</button>
+      </div>
+      <div class="inv-report-filters">
+        <label>Mes<select id="reportMonth"></select></label>
+        <label>Año<input type="number" id="reportYear"></label>
+      </div>
+      <div id="topSellersList"></div>
+      <button class="mini-btn mini-btn--wa" style="width:100%;margin-top:10px;" onclick="printMonthlyReport()">🖶 Imprimir reporte</button>
+    </div>
+
+    <div class="section-heading">Historial de escaneos recientes</div>
+    <div class="table-wrap">
+      <table class="data-table" id="scanHistoryTable">
+        <thead><tr><th>Hora</th><th>SKU</th><th>Producto</th><th>Cant.</th><th>Nuevo stock</th></tr></thead>
+        <tbody id="scanHistoryBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div id="cloudSyncBadge" style="display:none;position:fixed;left:12px;bottom:12px;z-index:99999;color:#fff;font:600 12px/1 system-ui,sans-serif;padding:7px 11px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:auto;cursor:pointer;" onclick="onSyncBadgeClick()"></div>
+<!-- ===== Sincronización en la nube (Firebase / Firestore) ===== -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="/js/config.js?v=20261111140500"></script>
+
+<script src="/js/datos/catalogo.js?v=20261111140500"></script>
+<script src="/js/app.js?v=20261124180900"></script>
+
+<!-- TEMA FORJA 3D (solo diseño) -->
+
+
+<script type="importmap">{"imports": {"three": "/js/vendor/three/three.module.min.js?v=20261111140500", "/js/piezas3d.js": "/js/piezas3d.js?v=20261111140500", "/js/vendor/three/RoomEnvironment.js": "/js/vendor/three/RoomEnvironment.js?v=20261111140500", "/js/vendor/three/OrbitControls.js": "/js/vendor/three/OrbitControls.js?v=20261111140500"}}</script>
+<script type="module" src="/js/sitio.js?v=20261124180900"></script>
+</body></html>

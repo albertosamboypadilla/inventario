@@ -1623,6 +1623,18 @@ function sortBySearch(list, q){
 function getFilteredProducts(){
   const q = searchTerm.toLowerCase().replace(/^\*+|\*+$/g,''); // quitar asteriscos Code 39
   const _nq = normSku(q);
+  // (03-dic-2026) Si lo escrito es un SKU, código Zebra o código de barras EXACTO, sale solo ese artículo.
+  // Antes "1.23004" -> "123004" salía también dentro de referencias ajenas (BMW 33 12 3 004 336, Mercedes 541 230 0411).
+  if(_nq.length >= 4){
+    const exactos = visibleProducts().filter(p=>{
+      if(activeBrand!=='Todas' && p.brand!==activeBrand) return false;
+      if(normSku(p.ref) === _nq) return true;
+      if(internalCodes[p.ref] && internalCodes[p.ref].toLowerCase() === q) return true;
+      const inv = peekInv(p.ref);
+      return (p.gtin||'').toLowerCase() === q || (inv.gtin||'').toLowerCase() === q || (inv.altCodes||[]).some(c=>String(c).toLowerCase() === q);
+    });
+    if(exactos.length) return exactos;
+  }
   const res = visibleProducts().filter(p=>{
     const matchesBrand = activeBrand==='Todas' || p.brand===activeBrand;
     if(!matchesBrand) return false;
