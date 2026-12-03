@@ -444,11 +444,6 @@ try{if(navigator.onLine)fetch('/version.json?t='+Date.now(),{cache:'no-store'}).
         <b id="statLowStock">0</b>
         <a onclick="downloadLowStockCsv()">Descargar pedido</a>
       </div>
-      <div class="inv-stat-card inv-stat-card--pedidos" onclick="openPedidosPanel()" style="cursor:pointer" title="Lo que más se vende, para hacer el pedido">
-        <span class="inv-stat-label">📦 Pedidos</span>
-        <b id="statPedidos">—</b>
-        <a onclick="event.stopPropagation();openPedidosPanel()">Abrir pedidos</a>
-      </div>
       <div class="inv-stat-card">
         <span class="inv-stat-label">📍 Área activa</span>
         <b id="statAreaActiva">1 / 1</b>
@@ -462,6 +457,7 @@ try{if(navigator.onLine)fetch('/version.json?t='+Date.now(),{cache:'no-store'}).
       <div class="inv-area-row">
         <select id="areaSelect" onchange="setActiveAreaIndex(this.value)"></select>
         <button class="mini-btn mini-btn--del" onclick="removeActiveArea()">🗑 Eliminar área</button>
+        <button class="mini-btn mini-btn--del" onclick="eliminarTramo()" title="Borra un tramo completo: todas sus áreas y esa ubicación en todos los artículos (descarga respaldo antes)">🗑 Eliminar tramo</button>
         <button class="mini-btn mini-btn--del" onclick="clearActiveCount()">⟲ Borrar conteo</button>
         <div class="inv-area-fields">
           <label class="inv-piso-label">Piso<select id="pisoInput" onchange="commitPiso(this.value)">
@@ -578,11 +574,11 @@ try{if(navigator.onLine)fetch('/version.json?t='+Date.now(),{cache:'no-store'}).
 <script src="/js/config.js?v=20261111140500"></script>
 
 <script src="/js/datos/catalogo.js?v=20261111140500"></script>
-<script src="/js/app.js?v=20261203150500"></script>
+<script src="/js/app.js?v=20261130093500"></script>
 
 <!-- TEMA FORJA 3D (solo diseño) -->
 
 
 <script type="importmap">{"imports": {"three": "/js/vendor/three/three.module.min.js?v=20261111140500", "/js/piezas3d.js": "/js/piezas3d.js?v=20261111140500", "/js/vendor/three/RoomEnvironment.js": "/js/vendor/three/RoomEnvironment.js?v=20261111140500", "/js/vendor/three/OrbitControls.js": "/js/vendor/three/OrbitControls.js?v=20261111140500"}}</script>
-<script type="module" src="/js/sitio.js?v=20261202110500"></script>
+<script type="module" src="/js/sitio.js?v=20261130093500"></script>
 </body></html>
