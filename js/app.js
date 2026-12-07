@@ -101,8 +101,12 @@ const MARCA_FIJA = 'DT Spare Parts';
 const EUROTRUCK_WHATSAPP = '18098930258';
 /*PRODUCT_IMAGES: js/datos*/
 function dtImg(ref){
+  // (07-dic-2026) Artículos JMANY (prefijo "JM.") — su foto vive en el servidor de JMANY,
+  // no en el nuestro; se enlaza directo a su sitio en vez de usar el patrón de DT Spare Parts.
+  if (typeof JMANY_IMAGE_URLS !== 'undefined' && JMANY_IMAGE_URLS[ref]) return JMANY_IMAGE_URLS[ref];
   const f = PRODUCT_IMAGE_FILES[ref];
   if (f) return '/img/p/' + f;
+  if (ref.indexOf('JM.') === 0) return ''; // sin foto disponible -> usa el ícono de respaldo (onerror)
   return `https://dieseltechnic.tiny.pictures/0355/${ref.replace(/\./g,'_')}_0.jpg?format=webp&width=420`;
 }
 const PORTAL_URL = 'https://partnerportal.dieseltechnic.com/es/search/results?start=0&length=25&sort_by=_score&desc=1';
