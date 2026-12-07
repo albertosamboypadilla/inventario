@@ -1633,7 +1633,17 @@ function getFilteredProducts(){
       const inv = peekInv(p.ref);
       return (p.gtin||'').toLowerCase() === q || (inv.gtin||'').toLowerCase() === q || (inv.altCodes||[]).some(c=>String(c).toLowerCase() === q);
     });
-    if(exactos.length) return exactos;
+    if(exactos.length){
+      // (07-dic-2026) Si lo que se escribió es EXACTAMENTE el SKU de un artículo, ese artículo
+      // va primero siempre — aunque otro artículo tenga ese mismo número como su código interno
+      // Zebra (impreso para venta rápida) o como GTIN/código alterno.
+      exactos.sort((a,b)=>{
+        const aSku = normSku(a.ref) === _nq ? 0 : 1;
+        const bSku = normSku(b.ref) === _nq ? 0 : 1;
+        return aSku - bSku || _skuCollator.compare(String(a.ref), String(b.ref));
+      });
+      return exactos;
+    }
   }
   const res = visibleProducts().filter(p=>{
     const matchesBrand = activeBrand==='Todas' || p.brand===activeBrand;
