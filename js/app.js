@@ -939,8 +939,8 @@ function srvSettings(){
 function srvSave(patch){ try{ localStorage.setItem(SRV_KEY, JSON.stringify(Object.assign(_srvLocal(), patch))); }catch(e){} }
 function serverConfigured(){ const s = srvSettings(); return !!(s.url && s.token); }
 let _srvConfigTried = false;
-/* Dos servidores: SAMBOY1 (principal) y SAMBOY2 (respaldo). Si SAMBOY1 no responde, la página
-   pasa sola a SAMBOY2; cuando SAMBOY1 vuelve (y SAMBOY2 ya le subió todo), regresa sola. */
+/* Dos servidores: BACKOP-HOME (principal, casa) y SAMBOY1 (laptop, respaldo). Si BACKOP-HOME no responde, la página
+   pasa sola a SAMBOY1; cuando BACKOP-HOME vuelve (y SAMBOY1 ya le subió todo), regresa sola. */
 window.EUROTRUCK_SERVER.urls = window.EUROTRUCK_SERVER.urls || [];
 async function srvProbe(u, ms){
   try{
@@ -975,12 +975,12 @@ function srvVigilar(){
     const [p, r] = window.EUROTRUCK_SERVER.urls; const act = window.EUROTRUCK_SERVER.url;
     if(act === p){
       if((await srvProbe(p)) || (await srvProbe(p))) return;   // dos intentos antes de cambiar
-      if(await srvProbe(r)) srvCambiar(r, 'SAMBOY1 no responde: ahora trabajas con SAMBOY2. Todo se sincroniza solo.');
+      if(await srvProbe(r)) srvCambiar(r, 'BACKOP-HOME no responde: ahora trabajas con SAMBOY1 (laptop). Todo se sincroniza solo.');
     } else {
       if(!(await srvProbe(p))) return;
       const s = await srvProbe(r);
-      if(s && s.replica && s.replica.pendientes > 0) return;   // esperar a que SAMBOY2 le suba todo a SAMBOY1
-      srvCambiar(p, 'SAMBOY1 volvió: trabajas otra vez con el servidor principal.');
+      if(s && s.replica && s.replica.pendientes > 0) return;   // esperar a que SAMBOY1 (laptop) le suba todo a BACKOP-HOME
+      srvCambiar(p, 'BACKOP-HOME volvió: trabajas otra vez con el servidor principal.');
     }
   }, 20000);
 }

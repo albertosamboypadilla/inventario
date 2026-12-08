@@ -483,8 +483,8 @@ window.EPC = EPC;
    El EPC anterior queda en el código, apagado: para volver a él, borra este bloque. */
 (() => {
   // EuroMulti corre en las dos PC. Se usa la primera que conteste (igual que el cambio automático de servidor de la página):
-  // SAMBOY2 y, si está apagada, SAMBOY1 (servidor dos, respaldo).
-  const EUROMULTIS = ['https://samboy2.tail0ccce7.ts.net:8443/', 'https://samboy1.taile030c1.ts.net:8443/'];
+  // BACKOP-HOME (casa, siempre prendida) y, si no responde, SAMBOY1 (laptop). Las dos últimas son las direcciones viejas (por si el cambio de nombre no ha terminado).
+  const EUROMULTIS = ['https://backop-home.taile030c1.ts.net:8443/', 'https://samboy1.tail0ccce7.ts.net:8443/', 'https://samboy2.tail0ccce7.ts.net:8443/', 'https://samboy1.taile030c1.ts.net:8443/'];
   const vivo = u => new Promise(ok => { const c = new AbortController(), tm = setTimeout(() => { c.abort(); ok(false); }, 6000);
     fetch(u + 'favicon.ico?_=' + Date.now(), { mode: 'no-cors', cache: 'no-store', signal: c.signal }).then(() => { clearTimeout(tm); ok(true); }, () => { clearTimeout(tm); ok(false); }); });
   EPC.abrir = async vin => { const v = leerVIN(String(vin || '')), ch = (v && (v.vin || v.chasis)) || '';

@@ -1,7 +1,7 @@
 // Vercel: entrega a la página las direcciones de los servidores.
 // Se configuran en Vercel → Project → Settings → Environment Variables:
-//   SERVIDOR_URL    = SAMBOY1 (principal)
-//   SERVIDOR_URL_2  = SAMBOY2 (respaldo: la página pasa sola a este si SAMBOY1 no responde)
+//   SERVIDOR_URL    = BACKOP-HOME (principal, PC de la casa)
+//   SERVIDOR_URL_2  = SAMBOY1 (laptop, respaldo: la página pasa sola a este si BACKOP-HOME no responde)
 // limpia espacios y caracteres invisibles (BOM) que a veces se cuelan al pegar la dirección en Vercel
 const limpia = v => String(v || '').replace(/^[\uFEFF\s]+|[\uFEFF\s/]+$/g, '');
 module.exports = (req, res) => {

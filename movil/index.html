@@ -245,7 +245,7 @@ nav button.on span{transform:scale(1.1)}
    Guarda en el mismo servidor de la PC que la página del inventario, con el
    mismo formato: lo que se escanea aquí aparece al instante en las PC.
    ════════════════════════════════════════════════════════════════════════ */
-const DEFAULT_SERVER = 'https://samboy.tail0ccce7.ts.net';
+const DEFAULT_SERVER = 'https://backop-home.taile030c1.ts.net';
 const APP = 'eurotruck';
 const LS = { cfg:'etm_cfg', ops:'etm_ops', area:'etm_area', cache:'etm_cache' };
 const MAIN_ADMINS = ['albertosamboy89@gmail.com','alberto','admin2'];
@@ -382,8 +382,8 @@ const locLabel = l=>{ if(!l) return 'Pendiente'; const m = /^([^/]+)\/([^/]+)$/.
 const PH = '../img/mascota-rinoceronte.svg';
 
 /* ---------- servidor ---------- */
-/* Dos servidores: SAMBOY1 (principal) y SAMBOY2 (respaldo). Si SAMBOY1 no responde se pasa
-   solo a SAMBOY2, y vuelve a SAMBOY1 cuando regresa (y SAMBOY2 ya le subió todo). */
+/* Dos servidores: BACKOP-HOME (principal, PC de la casa siempre prendida) y SAMBOY1 (laptop, respaldo).
+   Si BACKOP-HOME no responde se pasa solo a SAMBOY1, y vuelve cuando regresa (y SAMBOY1 ya le subió todo). */
 let _srvElegido = false, _srvVig = null, _srvCambiando = false;
 async function probe(u, ms){
   try{ const c = new AbortController(); const t = setTimeout(()=>c.abort(), ms || 4000);
@@ -411,11 +411,11 @@ function vigilar(){
     const [p, r] = cfg.urls;
     if(cfg.url === p){
       if((await probe(p)) || (await probe(p))) return;
-      if(await probe(r)) cambiar(r, 'SAMBOY1 no responde: usando SAMBOY2');
+      if(await probe(r)) cambiar(r, 'BACKOP-HOME no responde: usando SAMBOY1 (laptop)');
     } else {
       if(!(await probe(p))) return;
       const s = await probe(r); if(s && s.replica && s.replica.pendientes > 0) return;
-      cambiar(p, 'SAMBOY1 volvió: usando el principal');
+      cambiar(p, 'BACKOP-HOME volvió: usando el principal');
     }
   }, 20000);
 }
