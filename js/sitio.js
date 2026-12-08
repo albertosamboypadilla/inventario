@@ -488,9 +488,10 @@ window.EPC = EPC;
   const vivo = u => new Promise(ok => { const c = new AbortController(), tm = setTimeout(() => { c.abort(); ok(false); }, 6000);
     fetch(u + 'favicon.ico?_=' + Date.now(), { mode: 'no-cors', cache: 'no-store', signal: c.signal }).then(() => { clearTimeout(tm); ok(true); }, () => { clearTimeout(tm); ok(false); }); });
   EPC.abrir = async vin => { const v = leerVIN(String(vin || '')), ch = (v && (v.vin || v.chasis)) || '';
-    // con sesión abierta en la página, se manda el pase (#t=…, no viaja al servidor en la dirección) para no pedir la clave otra vez
+    // EuroMulti no tiene clave propia: solo se abre con la sesión de la página, que se manda como pase (#t=…, no viaja al servidor en la dirección)
     let t = ''; try { const sv = typeof srvSettings === 'function' ? srvSettings() : null; if (typeof currentUser !== 'undefined' && currentUser && sv && sv.token) t = sv.token; } catch (e) {}
-    const resto = (ch ? '?ch=' + encodeURIComponent(ch) : '') + (t ? '#t=' + encodeURIComponent(t) : '');
+    if (!t) { try { if (typeof showToast === 'function') showToast(tr2('Inicia sesión para abrir EuroMulti.', 'Sign in to open EuroMulti.')); if (typeof openLogin === 'function') openLogin(); } catch (e) {} return; }
+    const resto = (ch ? '?ch=' + encodeURIComponent(ch) : '') + '#t=' + encodeURIComponent(t);
     // la pestaña se abre ya (si no, el navegador la bloquea por esperar); luego se manda al EuroMulti que conteste
     const w = window.open('', '_blank'); if (w) { try { w.opener = null; w.document.title = 'EuroMulti'; w.document.body.style.cssText = 'font:16px system-ui;background:#0b1220;color:#cbd5e1;display:grid;place-items:center;height:100vh;margin:0'; w.document.body.textContent = 'Abriendo EuroMulti…'; } catch (e) {} }
     let base = null; for (const u of EUROMULTIS) { if (await vivo(u)) { base = u; break; } }
