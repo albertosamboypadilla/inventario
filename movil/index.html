@@ -1299,9 +1299,9 @@ function doLogout(){
   $('login').style.display = 'flex';
 }
 /* 🚛 EuroMulti: solo el camión 3D a pantalla completa (buscar por VIN/chasis y por N.º de pieza o SKU).
-   Corre en las dos PC; se usa la primera que conteste. Se manda el pase (#t=…) para no pedir la clave otra vez. */
-const EUROMULTIS = ['https://samboy2.tail0ccce7.ts.net:8443/', 'https://samboy1.taile030c1.ts.net:8443/'];
-function emVivo(u){ return new Promise(ok=>{ const c = new AbortController(), tm = setTimeout(()=>{ c.abort(); ok(false); }, 4000);
+   Corre en BACKOP-HOME y, de respaldo, en SAMBOY1 (más las direcciones viejas); se usa la primera de la lista que conteste. Se manda el pase (#t=…) para no pedir la clave otra vez. */
+const EUROMULTIS = ['https://backop-home.taile030c1.ts.net:8443/', 'https://samboy1.tail0ccce7.ts.net:8443/', 'https://samboy2.tail0ccce7.ts.net:8443/', 'https://samboy1.taile030c1.ts.net:8443/'];
+function emVivo(u){ return new Promise(ok=>{ const c = new AbortController(), tm = setTimeout(()=>{ c.abort(); ok(false); }, 6000);
   fetch(u + 'favicon.ico?_=' + Date.now(), {mode:'no-cors', cache:'no-store', signal:c.signal}).then(()=>{ clearTimeout(tm); ok(true); }, ()=>{ clearTimeout(tm); ok(false); }); }); }
 async function abrirEuroMulti(){
   if(!cfg.token){ toast('Para EuroMulti inicia sesión.', 'bad'); return; }
