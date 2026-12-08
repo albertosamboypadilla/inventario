@@ -7,5 +7,7 @@ const limpia = v => String(v || '').replace(/^[\uFEFF\s]+|[\uFEFF\s/]+$/g, '');
 module.exports = (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.end(JSON.stringify({ servidorUrl: limpia(process.env.SERVIDOR_URL), servidorUrl2: limpia(process.env.SERVIDOR_URL_2) }));
+  res.end(JSON.stringify({ servidorUrl: limpia(process.env.SERVIDOR_URL), servidorUrl2: limpia(process.env.SERVIDOR_URL_2),
+    // la PC que tiene la Zebra: SERVIDOR_IMPRESORA si existe; si no, SERVIDOR_URL_2 (la laptop, que es la que escanea)
+    impresoraUrl: limpia(process.env.SERVIDOR_IMPRESORA) || limpia(process.env.SERVIDOR_URL_2) }));
 };
