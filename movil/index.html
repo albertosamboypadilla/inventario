@@ -122,7 +122,7 @@ nav button.on span{transform:scale(1.1)}
 #sheet td:first-child{color:var(--mut);width:38%}
 #mZoomOv{position:fixed;inset:0;background:rgba(2,4,9,.94);z-index:60;display:none;align-items:center;justify-content:center;padding:18px;touch-action:none}
 #mZoomOv.on{display:flex}
-#mZoomOv img{max-width:92vw;max-height:88vh;object-fit:contain;transition:transform .18s ease-out;transform-origin:center;cursor:zoom-in}
+#mZoomOv img{max-width:92vw;max-height:88vh;object-fit:contain;transform-origin:center;cursor:zoom-in;touch-action:none}
 #mZoomOv img.z2{transform:scale(1.8);cursor:zoom-out}
 #mZoomOv img.z3{transform:scale(2.6);cursor:zoom-out}
 .area-row{display:flex;gap:8px}
@@ -263,7 +263,13 @@ let ops = load(LS.ops, []);
 let cache = load(LS.cache, {meta:null, metaV:0, rec:null, recV:0, inv:{}, invV:{}, seqInv:0, seqDocs:0});
 function load(k, d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; }catch(e){ return d; } }
 function save(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
-let saveCacheT = null; function saveCache(){ clearTimeout(saveCacheT); saveCacheT = setTimeout(()=>save(LS.cache, cache), 300); }
+/* (09-dic-2026) El inventario se guarda también en IndexedDB: localStorage tiene ~5 MB y, si se llenaba, al volver a
+   abrir la app sin internet salían artículos sin cantidad. Al abrir se usa la copia más nueva de las dos. */
+const etIdb = (()=>{ let p = null; const open = ()=> p || (p = new Promise((ok, no)=>{ const r = indexedDB.open('etm_db', 1); r.onupgradeneeded = ()=> r.result.createObjectStore('kv'); r.onsuccess = ()=> ok(r.result); r.onerror = ()=> no(r.error); }));
+  return { async get(k){ try{ const db = await open(); return await new Promise(ok=>{ const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = ()=> ok(q.result); q.onerror = ()=> ok(undefined); }); }catch(e){ return undefined; } },
+           async set(k, v){ try{ const db = await open(); await new Promise(ok=>{ const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = ok; t.onerror = ok; }); }catch(e){} } }; })();
+let saveCacheT = null; function saveCache(){ clearTimeout(saveCacheT); saveCacheT = setTimeout(()=>{ cache.guardado = Date.now(); save(LS.cache, cache); etIdb.set(LS.cache, cache); }, 300); }
+const cacheListo = etIdb.get(LS.cache).then(c=>{ if(c && c.inv && (c.guardado || 0) > (cache.guardado || 0)) cache = c; }).catch(()=>{});
 
 /* ---------- utilidades de interfaz ---------- */
 let toastT = null;
@@ -294,10 +300,24 @@ function refreshChip(){
 /* ---------- modo cliente (sin usuario): solo existencias, sin precios ni costos ---------- */
 const isGuest = ()=> !cfg.token && !!cfg.guest;
 let PUB = {stock:{}, nuevos:{}, eliminados:[]};
+// (09-dic-2026) Primero se muestra lo último guardado; luego se pide al servidor. Si no hay internet, tarda,
+// da error o responde vacío, se queda lo último (no sale "agotado"). Se refresca cada minuto y al volver la conexión.
+PUB = load('etm_pub', PUB);
+let _pubT = null;
 async function loadPublic(){
-  try{ cfg.url = await serverUrl(); const r = await fetch(cfg.url + '/api/' + APP + '/publico', {cache:'no-store'}); if(r.ok){ PUB = await r.json(); save('etm_pub', PUB); } }
-  catch(e){ PUB = load('etm_pub', PUB); }
+  clearTimeout(_pubT); _pubT = setTimeout(()=>{ if(isGuest()) loadPublic().then(()=>{ rebuildCodes(); render(); }); }, 60000);
+  try{
+    cfg.url = await serverUrl();
+    const r = await fetch(cfg.url + '/api/' + APP + '/publico', {cache:'no-store', signal: AbortSignal.timeout(20000)});
+    if(!r.ok) return;
+    const j = await r.json();
+    if(!j || !j.stock || !Object.keys(j.stock).length) return;
+    PUB = j;
+    try{ localStorage.setItem('etm_pub', JSON.stringify(j)); }
+    catch(e){ const sf = {}; for(const [k, v] of Object.entries(j.nuevos || {})) sf[k] = Object.assign({}, v, {img:''}); save('etm_pub', {stock:j.stock, eliminados:j.eliminados, nuevos:sf}); }
+  }catch(e){ /* sin internet: se queda lo último */ }
 }
+window.addEventListener('online', ()=>{ if(isGuest()) loadPublic().then(()=>{ rebuildCodes(); render(); }); });
 function stockOf(ref){ if(isGuest()) return Number(PUB.stock[ref]) || 0; const row = view().inv[ref]; return row ? Number(row.stock) || 0 : 0; }
 
 /* ---------- catálogo ---------- */
@@ -566,8 +586,9 @@ async function pull(){
   if(!cfg.token) return;
   if(pulling){ pullAgain = true; return; } pulling = true;
   try{
-    if(!cache.ligero){ cache.inv = {}; cache.seqInv = -1; cache.seqDocs = -1; cache.ligero = 1; }   // una vez: bajar todo de nuevo, ya sin fotos pesadas
-    const inv = await api('GET', '/inventario?ligero=1&desde=' + (cache.seqInv||0));
+    const todo = !cache.ligero;   // una vez: bajar todo de nuevo, ya sin fotos pesadas
+    const inv = await api('GET', '/inventario?ligero=1&desde=' + (todo ? -1 : (cache.seqInv||0)));
+    if(todo){ cache.inv = {}; cache.ligero = 1; }   // se vacía solo cuando ya llegó lo nuevo
     for(const r of inv.rows){ if(r.deleted) delete cache.inv[r.id]; else cache.inv[r.id] = r.data; }
     cache.seqInv = inv.seq;
     const docs = await api('GET', '/docs?desde=' + (cache.seqDocs||0));
@@ -1281,16 +1302,40 @@ async function doLogin(){
   finally{ $('lbtn').disabled = false; }
 }
 let mZoomLevel = 1;
+/* Zoom con dedos (pellizco), rueda del ratón y arrastre (09-dic-2026). Doble toque/clic: acercar/alejar. */
+function etZoomEngine(img, overlay){
+  const st = {s:1, x:0, y:0, moved:false};
+  const pts = new Map(); let last = null;
+  img.style.touchAction = 'none'; overlay.style.touchAction = 'none'; img.style.userSelect = 'none'; img.draggable = false;
+  const apply = ()=>{ if(st.s <= 1.001){ st.s = 1; st.x = 0; st.y = 0; } img.style.transform = `translate(${st.x}px,${st.y}px) scale(${st.s})`; img.style.cursor = st.s > 1 ? 'grab' : 'zoom-in'; };
+  const zoomAt = (cx, cy, k)=>{ const r = img.getBoundingClientRect(); const bx = r.left + r.width/2 - st.x, by = r.top + r.height/2 - st.y;
+    const ns = Math.max(1, Math.min(6, st.s * k)); k = ns / st.s; const px = cx - bx, py = cy - by;
+    st.x = px - (px - st.x) * k; st.y = py - (py - st.y) * k; st.s = ns; apply(); };
+  overlay.addEventListener('wheel', e=>{ if(!overlay.contains(e.target)) return; e.preventDefault(); img.style.transition = 'none'; zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.18 : 1/1.18); st.moved = true; }, {passive:false});
+  img.addEventListener('pointerdown', e=>{ img.setPointerCapture(e.pointerId); pts.set(e.pointerId, {x:e.clientX, y:e.clientY}); img.style.transition = 'none'; st.moved = false; last = null; });
+  img.addEventListener('pointermove', e=>{ if(!pts.has(e.pointerId)) return; const p0 = pts.get(e.pointerId); const p = {x:e.clientX, y:e.clientY};
+    if(pts.size === 1){ if(st.s > 1){ st.x += p.x - p0.x; st.y += p.y - p0.y; apply(); } if(Math.abs(p.x-p0.x)+Math.abs(p.y-p0.y) > 2) st.moved = true; }
+    pts.set(e.pointerId, p);
+    if(pts.size === 2){ const [a, b] = [...pts.values()]; const d = Math.hypot(a.x-b.x, a.y-b.y), m = {x:(a.x+b.x)/2, y:(a.y+b.y)/2};
+      if(last){ zoomAt(m.x, m.y, d / last.d); st.x += m.x - last.m.x; st.y += m.y - last.m.y; apply(); st.moved = true; } last = {d, m}; } });
+  const fin = e=>{ pts.delete(e.pointerId); if(pts.size < 2) last = null; };
+  img.addEventListener('pointerup', fin); img.addEventListener('pointercancel', fin);
+  img.addEventListener('dblclick', e=>{ e.stopPropagation(); img.style.transition = 'transform .18s'; if(st.s > 1){ st.s = 1; apply(); } else zoomAt(e.clientX, e.clientY, 2.5); st.moved = true; });
+  return {
+    reset(){ st.s = 1; st.x = 0; st.y = 0; st.moved = false; img.style.transition = 'none'; apply(); },
+    tap(){ if(st.moved){ st.moved = false; return; } img.style.transition = 'transform .18s'; if(st.s > 1){ st.s = 1; apply(); } else { const r = img.getBoundingClientRect(); zoomAt(r.left + r.width/2, r.top + r.height/2, 2.5); } },
+    moved(){ const m = st.moved; st.moved = false; return m; }
+  };
+}
+let _mZoomEng = null;
 function mZoomOpen(src){
   if(!src) return;
-  const img = $('mZoomImg'); img.src = src; img.className = ''; mZoomLevel = 1;
+  const img = $('mZoomImg'); if(!_mZoomEng) _mZoomEng = etZoomEngine(img, $('mZoomOv'));
+  img.src = src; img.className = ''; mZoomLevel = 1; _mZoomEng.reset();
   $('mZoomOv').classList.add('on');
 }
-function mZoomClose(){ $('mZoomOv').classList.remove('on'); }
-function mZoomCycle(){
-  mZoomLevel = mZoomLevel >= 3 ? 1 : mZoomLevel + 1;
-  $('mZoomImg').className = mZoomLevel === 2 ? 'z2' : mZoomLevel === 3 ? 'z3' : '';
-}
+function mZoomClose(){ if(_mZoomEng && _mZoomEng.moved()) return; $('mZoomOv').classList.remove('on'); }
+function mZoomCycle(){ if(_mZoomEng) _mZoomEng.tap(); }
 function doLogout(){
   if(isGuest()){ cfg.guest = false; save(LS.cfg, cfg); $('login').style.display = 'flex'; return; }
   if(ops.length && !confirm(`Hay ${ops.length} lectura(s) sin subir todavía. Si sales ahora se suben cuando vuelvas a entrar. ¿Salir?`)) return;
@@ -1323,7 +1368,8 @@ async function startGuest(){
   $('btnSalir').innerHTML = '<span>🔑</span>Entrar';
   setChip('', 'Cargando…');
   if(!PRODUCTS.length){ try{ await loadCatalog(); }catch(e){ toast('No se pudo cargar el catálogo.', 'bad'); } }
-  await loadPublic(); rebuildCodes(); setTab('bus');
+  rebuildCodes(); setTab('bus');                                   // enseña ya lo último guardado
+  await loadPublic(); rebuildCodes(); render();
   setChip(navigator.onLine ? 'ok' : 'off', navigator.onLine ? '👀 Cliente' : '⚠ Sin internet');
 }
 async function startApp(){
@@ -1333,6 +1379,7 @@ async function startApp(){
   $('login').style.display = 'none';
   $('who').textContent = (cfg.nombre || cfg.usuario || '') + (isAdmin() ? '' : ' · solo búsqueda');
   if(!PRODUCTS.length){ setChip('', 'Cargando catálogo…'); try{ await loadCatalog(); }catch(e){ toast('No se pudo cargar el catálogo.', 'bad'); } }
+  await cacheListo;   // la copia más nueva del inventario (de este celular) antes de pintar
   rebuildCodes(); render(); refreshChip();
   setTab('bus');   // primera pantalla: ver artículo y ubicación
   connectLive(); pull(); runOps();

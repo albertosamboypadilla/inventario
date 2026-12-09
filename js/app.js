@@ -221,6 +221,7 @@ function mergeSeededAltCodes(ref, row){
   });
 }
 function getInv(ref){
+  if(esVisitanteWeb()) return pubRowWeb(ref);   // sin usuario: existencia pública (no se crea ni se guarda nada)
   const row = inventoryState[ref] || (inventoryState[ref] = defaultInvRow(ref));
   if(!Array.isArray(row.altCodes)) row.altCodes = [];
   mergeSeededAltCodes(ref, row);
@@ -231,6 +232,7 @@ function getInv(ref){
 // stock" con artículos nunca contados) para no generar miles de registros de
 // inventario solo por leerlos.
 function peekInv(ref){
+  if(esVisitanteWeb()) return pubRowWeb(ref);
   const row = inventoryState[ref];
   if(row){
     if(!Array.isArray(row.altCodes)) row.altCodes = [];
@@ -1306,6 +1308,51 @@ async function makeServerDbApi(cfg){
   return api_;
 }
 
+/* ---------- Visitantes sin usuario: existencia pública (09-dic-2026) ----------
+   La página pide al servidor /api/eurotruck/publico (existencia de cada artículo, sin precios ni costos)
+   y la guarda en el navegador. Si no hay internet, el servidor tarda o responde vacío, se sigue
+   mostrando LO ÚLTIMO que se vio (no "Sin stock"), y se actualiza sola cuando vuelve la conexión. */
+const LS_KEY_PUB = 'eurotruck_publico_v1';
+let PUB_WEB = null;
+try{ PUB_WEB = JSON.parse(localStorage.getItem(LS_KEY_PUB) || 'null'); }catch(e){}
+function esVisitanteWeb(){ try{ return !!PUB_WEB && !serverConfigured(); }catch(e){ return false; } }
+function pubRowWeb(ref){
+  const r = defaultInvRow(ref);
+  r.stock = Number((PUB_WEB.stock || {})[ref]) || 0;
+  r.location = ''; r.extraLocations = []; r.cost = ''; r.price = '';
+  return r;
+}
+function aplicarPublicoWeb(){
+  if(!PUB_WEB || serverConfigured()) return;
+  for(const [ref, pr] of Object.entries(PUB_WEB.nuevos || {})){
+    if(PRODUCTS_BY_REF[ref]) continue;
+    const p = {ref, sku:ref, title:pr.title||ref, brand:pr.brand||'', cat:pr.cat||'Repuesto', pack:'1 PCS', gtin:pr.gtin||'', url:'', refsList:[], _baseRefs:[], marca:MARCA_FIJA, img:pr.img||'img/mascota-rinoceronte.svg', applications:'', sourceUrl:PORTAL_URL, _custom:true, _pub:true};
+    products.push(p); PRODUCTS_BY_REF[ref] = p;
+  }
+  if(Array.isArray(PUB_WEB.eliminados)) deletedRefs = PUB_WEB.eliminados.slice();
+}
+let _pubWebTimer = null;
+async function cargarPublicoWeb(){
+  clearTimeout(_pubWebTimer); _pubWebTimer = setTimeout(cargarPublicoWeb, 60000);   // se refresca cada minuto
+  if(serverConfigured()) return;
+  try{ await loadServerConfig(); }catch(e){}
+  const s = srvSettings(); if(!s.url) return;
+  try{
+    const r = await fetch(s.url + '/api/eurotruck/publico', {cache:'no-store', signal: AbortSignal.timeout(20000)});
+    if(!r.ok) return;                                                    // error del servidor: se queda lo último
+    const j = await r.json();
+    if(!j || !j.stock || !Object.keys(j.stock).length) return;           // respuesta vacía: se queda lo último
+    const nuevo = !PUB_WEB;
+    PUB_WEB = j;
+    try{ localStorage.setItem(LS_KEY_PUB, JSON.stringify(j)); }
+    catch(e){ try{ const sinFotos = {}; for(const [k, v] of Object.entries(j.nuevos || {})) sinFotos[k] = Object.assign({}, v, {img:''}); localStorage.setItem(LS_KEY_PUB, JSON.stringify({stock:j.stock, eliminados:j.eliminados, nuevos:sinFotos})); }catch(e2){} }
+    aplicarPublicoWeb();
+    try{ rerenderAllViews(); }catch(e){ try{ renderProducts(); }catch(e2){} }
+    if(nuevo) try{ renderProducts(); }catch(e){}
+  }catch(e){ /* sin internet o tardó mucho: se queda lo último que se vio */ }
+}
+window.addEventListener('online', ()=>{ if(!serverConfigured()) cargarPublicoWeb(); });
+
 /* ---------- Artículos nuevos: su ficha viaja dentro del registro de inventario ---------- */
 function restoreCustomProducts(){
   for(const ref of Object.keys(inventoryState)){
@@ -1326,7 +1373,7 @@ function restoreCustomProducts(){
   // artículos propios que se eliminaron en otra PC
   for(let i = products.length - 1; i >= 0; i--){
     const p = products[i];
-    if(p._custom && !(inventoryState[p.ref] && inventoryState[p.ref].product)){ products.splice(i, 1); delete PRODUCTS_BY_REF[p.ref]; }
+    if(p._custom && !p._pub && !(inventoryState[p.ref] && inventoryState[p.ref].product)){ products.splice(i, 1); delete PRODUCTS_BY_REF[p.ref]; }
   }
 }
 
@@ -1489,6 +1536,7 @@ async function initData(){
   try{ assignAppState(await idbGet('state')); }catch(e){}
   normalizeOrders();
   await loadServerConfig();
+  if(!serverConfigured()){ aplicarPublicoWeb(); cargarPublicoWeb(); }   // visitantes: existencia pública (lo último guardado primero)
   // Solo una ventana por PC se conecta; las demás reciben todo de ella.
   if(!((await leaderReady) || isSyncLeader)){ if(dbApi && dbApi.stop) dbApi.stop(); dbApi = null; setSyncStatus('follower'); renderProducts(); _initDone = true; return; }
   if(serverConfigured()){
@@ -1814,24 +1862,48 @@ function closeProductModal(){
 
 /* ---------- Zoom lightbox ---------- */
 let zoomLevel = 1;
+/* Zoom con dedos (pellizco), rueda del ratón y arrastre (09-dic-2026). Doble toque/clic: acercar/alejar. */
+function etZoomEngine(img, overlay){
+  const st = {s:1, x:0, y:0, moved:false};
+  const pts = new Map(); let last = null;
+  img.style.touchAction = 'none'; overlay.style.touchAction = 'none'; img.style.userSelect = 'none'; img.draggable = false;
+  const apply = ()=>{ if(st.s <= 1.001){ st.s = 1; st.x = 0; st.y = 0; } img.style.transform = `translate(${st.x}px,${st.y}px) scale(${st.s})`; img.style.cursor = st.s > 1 ? 'grab' : 'zoom-in'; };
+  const zoomAt = (cx, cy, k)=>{ const r = img.getBoundingClientRect(); const bx = r.left + r.width/2 - st.x, by = r.top + r.height/2 - st.y;
+    const ns = Math.max(1, Math.min(6, st.s * k)); k = ns / st.s; const px = cx - bx, py = cy - by;
+    st.x = px - (px - st.x) * k; st.y = py - (py - st.y) * k; st.s = ns; apply(); };
+  overlay.addEventListener('wheel', e=>{ if(!overlay.contains(e.target)) return; e.preventDefault(); img.style.transition = 'none'; zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.18 : 1/1.18); st.moved = true; }, {passive:false});
+  img.addEventListener('pointerdown', e=>{ img.setPointerCapture(e.pointerId); pts.set(e.pointerId, {x:e.clientX, y:e.clientY}); img.style.transition = 'none'; st.moved = false; last = null; });
+  img.addEventListener('pointermove', e=>{ if(!pts.has(e.pointerId)) return; const p0 = pts.get(e.pointerId); const p = {x:e.clientX, y:e.clientY};
+    if(pts.size === 1){ if(st.s > 1){ st.x += p.x - p0.x; st.y += p.y - p0.y; apply(); } if(Math.abs(p.x-p0.x)+Math.abs(p.y-p0.y) > 2) st.moved = true; }
+    pts.set(e.pointerId, p);
+    if(pts.size === 2){ const [a, b] = [...pts.values()]; const d = Math.hypot(a.x-b.x, a.y-b.y), m = {x:(a.x+b.x)/2, y:(a.y+b.y)/2};
+      if(last){ zoomAt(m.x, m.y, d / last.d); st.x += m.x - last.m.x; st.y += m.y - last.m.y; apply(); st.moved = true; } last = {d, m}; } });
+  const fin = e=>{ pts.delete(e.pointerId); if(pts.size < 2) last = null; };
+  img.addEventListener('pointerup', fin); img.addEventListener('pointercancel', fin);
+  img.addEventListener('dblclick', e=>{ e.stopPropagation(); img.style.transition = 'transform .18s'; if(st.s > 1){ st.s = 1; apply(); } else zoomAt(e.clientX, e.clientY, 2.5); st.moved = true; });
+  return {
+    reset(){ st.s = 1; st.x = 0; st.y = 0; st.moved = false; img.style.transition = 'none'; apply(); },
+    tap(){ if(st.moved){ st.moved = false; return; } img.style.transition = 'transform .18s'; if(st.s > 1){ st.s = 1; apply(); } else { const r = img.getBoundingClientRect(); zoomAt(r.left + r.width/2, r.top + r.height/2, 2.5); } },
+    moved(){ const m = st.moved; st.moved = false; return m; }
+  };
+}
+let _zoomEng = null;
 function openZoom(ref){
   const p = PRODUCTS_BY_REF[ref];
   if(!p) return;
-  const img = document.getElementById('zoomImage');
+  const img = document.getElementById('zoomImage'), ov = document.getElementById('zoomOverlay');
+  if(!_zoomEng) _zoomEng = etZoomEngine(img, ov);
   img.src = p.img;
   img.alt = p.title + ' — ' + p.ref;
   img.className = '';
-  zoomLevel = 1;
-  document.getElementById('zoomOverlay').classList.add('is-open');
+  zoomLevel = 1; _zoomEng.reset();
+  ov.classList.add('is-open');
 }
 function closeZoom(){
+  if(_zoomEng && _zoomEng.moved()) return;   // terminó de arrastrar o de hacer zoom: no cerrar
   document.getElementById('zoomOverlay').classList.remove('is-open');
 }
-function cycleZoom(){
-  zoomLevel = zoomLevel >= 3 ? 1 : zoomLevel + 1;
-  const img = document.getElementById('zoomImage');
-  img.className = zoomLevel === 2 ? 'zoom-2' : zoomLevel === 3 ? 'zoom-3' : '';
-}
+function cycleZoom(){ if(_zoomEng) _zoomEng.tap(); }
 
 /* ================= ESCÁNER DE CÓDIGO DE BARRAS POR CÁMARA (celular/webcam) =================
    Primero intenta la API nativa del navegador (BarcodeDetector). Como esa API no está
@@ -4139,7 +4211,7 @@ function saveArticlePrices(ref){
 function shrinkImage(file, max){
   return new Promise((resolve, reject)=>{ const fr = new FileReader(); fr.onerror = reject; fr.onload = ()=>{ const im = new Image(); im.onerror = ()=>resolve(fr.result); im.onload = ()=>{
     const k = Math.min(1, (max||500) / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width*k); c.height = Math.round(im.height*k);
-    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(im, 0, 0, c.width, c.height); resolve(c.toDataURL('image/jpeg', .82)); }; im.src = fr.result; }; fr.readAsDataURL(file); });
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(im, 0, 0, c.width, c.height); resolve(c.toDataURL('image/jpeg', .9)); }; im.src = fr.result; }; fr.readAsDataURL(file); });
 }
 function applyArticleEdit(p, ed){
   if(!p || !ed) return;
@@ -4155,7 +4227,7 @@ async function saveArticleEdits(ref){
   if(gtin){ const owner = findProductByCode(gtin); if(owner && owner.ref !== ref){ markFieldError(document.getElementById('artEdGtin'), `Ese GTIN ya pertenece al SKU ${owner.ref} (${owner.title}).`); return; } }
   const ed = Object.assign({}, inv.edit || {}, {title, brand: val('artEdBrand'), cat: val('artEdCat'), applications: val('artEdApps'), gtin, editado: new Date().toISOString(), por: currentUser ? currentUser.username : ''});
   const f = document.getElementById('artEdImgFile').files[0]; const url = val('artEdImgUrl');
-  if(f){ try{ ed.img = await shrinkImage(f, 500); }catch(e){} } else if(url){ ed.img = url; }
+  if(f){ try{ ed.img = await shrinkImage(f, 1600); }catch(e){} }   // antes 500 px: se veía borrosa else if(url){ ed.img = url; }
   // el GTIN principal anterior pasa a alternativo para que siga funcionando al escanear
   const prevG = p.gtin || inv.gtin || '';
   if(prevG && gtin && prevG !== gtin){ inv.altCodes = Array.from(new Set((inv.altCodes||[]).concat([prevG]))).filter(c=>c !== gtin); }
