@@ -1363,10 +1363,10 @@ async function abrirEuroMulti(){
 }
 $('btnEM').onclick = abrirEuroMulti;
 /* (09-dic-2026) Pantalla de carga (igual que EuroMulti): se queda hasta que llegan los artículos con su cantidad.
-   Si no hay internet se quita y se ve lo último guardado. Tope 25 s. */
+   Si no hay internet se quita y se ve lo último guardado. Tope 5 s. */
 let _cargaT = null;
 function cargaIni(){ const c = $('mCarga'); if(!c) return; c.classList.remove('fuera'); c.classList.add('on'); c.querySelector('.bar i').style.width = '15%'; c.querySelector('.s').textContent = 'CARGANDO ARTÍCULOS';
-  clearTimeout(_cargaT); _cargaT = setTimeout(cargaFin, 25000); }
+  clearTimeout(_cargaT); _cargaT = setTimeout(cargaFin, 5000); }   // máx. 5 s: después se ve lo que haya y se completa solo
 function cargaPaso(t, p){ const c = $('mCarga'); if(!c || !c.classList.contains('on')) return; if(t) c.querySelector('.s').textContent = t; if(p) c.querySelector('.bar i').style.width = p + '%'; }
 function cargaFin(){ const c = $('mCarga'); if(!c || !c.classList.contains('on') || c.classList.contains('fuera')) return; clearTimeout(_cargaT);
   c.querySelector('.bar i').style.width = '100%'; c.querySelector('.s').textContent = 'LISTO';
@@ -1399,6 +1399,7 @@ async function startApp(){
   await cacheListo;   // la copia más nueva del inventario (de este celular) antes de pintar
   rebuildCodes(); render(); refreshChip();
   setTab('bus');   // primera pantalla: ver artículo y ubicación
+  if(cache.inv && Object.keys(cache.inv).length) cargaFin();   // ya hay cantidades guardadas: enseñar de una vez los de arriba
   if(!navigator.onLine) cargaFin();   // sin internet: se ve lo guardado
   connectLive(); pull().finally(cargaFin); runOps();
   setTimeout(()=>loadZX().catch(()=>{}), 1500);   // deja el lector listo (y guardado para usar sin internet)
