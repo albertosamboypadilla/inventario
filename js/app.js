@@ -1167,9 +1167,11 @@ async function makeServerDbApi(cfg){
       S.completa = false;
       saveS();
       if(changed) afterRemoteChange();
+      try{ window.etCargaFin && window.etCargaFin(); }catch(e){}   // ya llegaron los artículos: quitar la pantalla de carga
       if(navigator.onLine) setSyncStatus(hasPending() ? 'saving' : 'ok');
     }catch(e){
       onError(e);
+      if(e && e.offline){ try{ window.etCargaFin && window.etCargaFin(); }catch(e2){} }   // sin conexión: se ve lo guardado
     }finally{
       pulling = false;
       if(pullAgain){ pullAgain = false; schedulePull(50); }
@@ -1536,9 +1538,9 @@ async function initData(){
   try{ assignAppState(await idbGet('state')); }catch(e){}
   normalizeOrders();
   await loadServerConfig();
-  if(!serverConfigured()){ aplicarPublicoWeb(); cargarPublicoWeb(); }   // visitantes: existencia pública (lo último guardado primero)
+  if(!serverConfigured()){ aplicarPublicoWeb(); if(PUB_WEB){ renderProducts(); try{ window.etCargaFin && window.etCargaFin(); }catch(e){} } cargarPublicoWeb().then(()=>{ try{ renderProducts(); }catch(e){} try{ window.etCargaFin && window.etCargaFin(); }catch(e){} }); }   // visitantes: existencia pública (lo último guardado primero)
   // Solo una ventana por PC se conecta; las demás reciben todo de ella.
-  if(!((await leaderReady) || isSyncLeader)){ if(dbApi && dbApi.stop) dbApi.stop(); dbApi = null; setSyncStatus('follower'); renderProducts(); _initDone = true; return; }
+  if(!((await leaderReady) || isSyncLeader)){ if(dbApi && dbApi.stop) dbApi.stop(); dbApi = null; setSyncStatus('follower'); renderProducts(); try{ window.etCargaFin && window.etCargaFin(); }catch(e){} _initDone = true; return; }
   if(serverConfigured()){
     const sc = srvSettings();
     if(dbApi && dbApi.kind === 'server' && dbApi.token === sc.token && dbApi.url === sc.url){ renderProducts(); _initDone = true; return; }
