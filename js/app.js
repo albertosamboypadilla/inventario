@@ -1718,6 +1718,12 @@ function getFilteredProducts(){
     if(inv.altCodes && normCode(q).length >= 3 && inv.altCodes.some(c=>normCode(c).includes(normCode(q)))) return true;
     return false;
   });
+  // (09-dic-2026) Sin búsqueda: primero lo que tenemos (escaneado), de MAYOR a MENOR cantidad; después lo demás
+  // en el mismo orden de antes. Igual para clientes sin usuario y para usuarios.
+  if(!q){
+    const st = new Map(res.map(p=>[p, Number(peekInv(p.ref).stock) || 0]));
+    return res.map((p, i)=>({p, i, s: st.get(p)})).sort((a, b)=> (b.s > 0) - (a.s > 0) || b.s - a.s || a.i - b.i).map(x=>x.p);
+  }
   return sortBySearch(res, q);
 }
 
