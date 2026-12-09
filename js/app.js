@@ -1601,16 +1601,16 @@ function searchRank(p, q){
   // Quitar asteriscos Code 39 por si el lector los incluye
   const qClean = q.replace(/^\*+|\*+$/g,'');
   const r = String(p.ref||'').toLowerCase(), nr = normSku(r), nq = normSku(qClean);
-  const ic = (internalCodes[p.ref]||'').toLowerCase();
-  // Código interno Zebra exacto → máxima prioridad (igual que SKU exacto)
-  if(ic && (ic === qClean || ic === q)) return 0;
+  // (09-dic-2026) El código interno Zebra (internalCodes) es un número que la web le asigna
+  // a cada artículo SOLO para imprimir su etiqueta — no tiene ninguna relación real con el
+  // artículo (es correlativo, lo da el servidor). Por eso NO debe usarse para esta búsqueda
+  // general: si coincide por pura casualidad con el SKU/GTIN de OTRO artículo sin ningún
+  // cruce real entre ellos (caso: SKU "30347" = código Zebra de un "Brazo transversal" sin
+  // relación con la "Tapa guardapolvo" cuyo SKU es ese), salía igual en los resultados.
+  // El código Zebra sigue funcionando normal para escanear en el conteo (matchByCode).
   if(r === qClean || (nq && nr === nq)) return 0;
   if(r.startsWith(qClean) || (nq && nr.startsWith(nq))) return 1;
-  // Código interno empieza con lo que se escribió (ej. "000" encuentra "00012")
-  if(ic && ic.startsWith(qClean)) return 1;
   if(r.includes(qClean) || (nq.length >= 2 && nr.includes(nq))) return 2;
-  // Código interno contiene lo buscado
-  if(ic && ic.includes(qClean)) return 2;
   const inv = inventoryState[p.ref] || {};
   if((p.gtin||'').toLowerCase() === qClean || (inv.gtin||'').toLowerCase() === qClean || (inv.altCodes||[]).some(c=>String(c).toLowerCase() === qClean)) return 3;
   if(codeListHit(p.refsList, qClean, true)) return 4;
@@ -1633,14 +1633,19 @@ function getFilteredProducts(){
     const exactos = visibleProducts().filter(p=>{
       if(activeBrand!=='Todas' && p.brand!==activeBrand) return false;
       if(normSku(p.ref) === _nq) return true;
-      if(internalCodes[p.ref] && internalCodes[p.ref].toLowerCase() === q) return true;
+      // (09-dic-2026) NO se incluye aquí el código interno Zebra (internalCodes): es un
+      // correlativo que la web asigna solo para imprimir la etiqueta, sin ninguna relación
+      // real con el artículo. Antes, si coincidía por casualidad con el SKU de OTRO artículo,
+      // salían los dos juntos aunque no tuvieran nada en común (ni GTIN, ni OE, ni marca) —
+      // caso real: SKU "30347" (Tapa guardapolvo) vs código Zebra "30347" de un "Brazo
+      // transversal" sin ninguna relación. El código Zebra sigue funcionando para escanear
+      // en el conteo (matchByCode), donde si tiene sentido resolverlo así.
       const inv = peekInv(p.ref);
       return (p.gtin||'').toLowerCase() === q || (inv.gtin||'').toLowerCase() === q || (inv.altCodes||[]).some(c=>String(c).toLowerCase() === q);
     });
     if(exactos.length){
       // (07-dic-2026) Si lo que se escribió es EXACTAMENTE el SKU de un artículo, ese artículo
-      // va primero siempre — aunque otro artículo tenga ese mismo número como su código interno
-      // Zebra (impreso para venta rápida) o como GTIN/código alterno.
+      // va primero siempre — aunque otro artículo tenga ese mismo número como GTIN/código alterno.
       exactos.sort((a,b)=>{
         const aSku = normSku(a.ref) === _nq ? 0 : 1;
         const bSku = normSku(b.ref) === _nq ? 0 : 1;
@@ -1654,8 +1659,6 @@ function getFilteredProducts(){
     if(!matchesBrand) return false;
     if(window.__etSis && !window.__etSis(p)) return false;
     if(!q) return true;
-    // Código interno Zebra — búsqueda parcial desde el inicio
-    if(internalCodes[p.ref] && internalCodes[p.ref].toLowerCase().includes(q)) return true;
     if(_nq.length >= 2 && normSku(p.ref).includes(_nq)) return true;
     const inv = peekInv(p.ref);
     if(p.title.toLowerCase().includes(q) || p.ref.toLowerCase().includes(q) || p.cat.toLowerCase().includes(q) || (p.gtin||'').toLowerCase().includes(q) || (inv.gtin||'').toLowerCase().includes(q)) return true;
@@ -3535,7 +3538,8 @@ function renderCatalogCards(){
       (inv.gtin||'').toLowerCase().includes(q) || (p.gtin||'').toLowerCase().includes(q) ||
       (p.brand||'').toLowerCase().includes(q) || (p.applications||'').toLowerCase().includes(q)) return true;
     if(Array.isArray(inv.altCodes) && inv.altCodes.some(c=>String(c).toLowerCase().includes(q))) return true;
-    if(internalCodes[p.ref] && internalCodes[p.ref].toLowerCase().includes(q)) return true;
+    // (09-dic-2026) Se quita el cruce por código interno Zebra: es un correlativo de etiqueta
+    // sin relación real con el artículo (ver nota igual en getFilteredProducts).
     if(codeListHit(p.refsList, q, false)) return true;
     return false;
   }), q);
