@@ -139,6 +139,7 @@ nav button.on span{transform:scale(1.1)}
 </style>
 </head>
 <body>
+<style>#mCarga{display:none;position:fixed;inset:0;z-index:99999;background:radial-gradient(circle at 50% 40%,#173a78,#081a3d 70%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-family:Segoe UI,Arial,sans-serif;transition:opacity .6s,transform .6s}#mCarga.fuera{opacity:0;transform:scale(1.04);pointer-events:none}#mCarga .ring{position:relative;width:200px;height:200px;display:flex;align-items:center;justify-content:center}#mCarga .ring:before,#mCarga .ring:after{content:"";position:absolute;border-radius:50%;border:5px solid transparent}#mCarga .ring:before{inset:0;border-color:#ffffff1a;border-top-color:#5aa0ff;animation:mcGiro 1s linear infinite}#mCarga .ring:after{inset:14px;border-width:3px;border-bottom-color:#8fc1ff;animation:mcGiro 1.6s linear infinite reverse}#mCarga img{width:120px;border-radius:50%;background:#fff;padding:14px;box-shadow:0 0 30px #5aa0ff66;animation:mcLat 2s ease-in-out infinite}#mCarga .t{font-weight:800;font-size:28px;letter-spacing:2px}#mCarga .bar{width:260px;height:6px;border-radius:4px;background:#ffffff22;overflow:hidden}#mCarga .bar i{display:block;height:100%;width:5%;background:linear-gradient(90deg,#2f6fd1,#8fc1ff);border-radius:4px;transition:width .5s}#mCarga .s{font-size:13px;letter-spacing:2px;opacity:.85;min-height:18px;text-align:center}#mCarga .s:after{content:"";animation:mcPts 1.5s steps(4) infinite}@keyframes mcGiro{to{transform:rotate(360deg)}}@keyframes mcLat{50%{transform:scale(1.05)}}@keyframes mcPts{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}#mCarga.on{display:flex}#mCarga .ring{width:170px;height:170px}#mCarga img{width:100px}</style><div id="mCarga"><div class="ring"><img src="../img/logo-carga.jpg" alt="Eurotruck"></div><div class="t">EUROTRUCK</div><div class="bar"><i style="width:15%"></i></div><div class="s">CARGANDO ARTÍCULOS</div></div>
 
 <div id="login">
   <h1>Eurotruck Escáner</h1>
@@ -305,7 +306,7 @@ let PUB = {stock:{}, nuevos:{}, eliminados:[]};
 PUB = load('etm_pub', PUB);
 let _pubT = null;
 async function loadPublic(){
-  clearTimeout(_pubT); _pubT = setTimeout(()=>{ if(isGuest()) loadPublic().then(()=>{ rebuildCodes(); render(); }); }, 60000);
+  clearTimeout(_pubT); _pubT = setTimeout(()=>{ if(isGuest()) loadPublic().then(()=>{ rebuildCodes(); render(); repintarBus(); }); }, 60000);
   try{
     cfg.url = await serverUrl();
     const r = await fetch(cfg.url + '/api/' + APP + '/publico', {cache:'no-store', signal: AbortSignal.timeout(20000)});
@@ -317,7 +318,7 @@ async function loadPublic(){
     catch(e){ const sf = {}; for(const [k, v] of Object.entries(j.nuevos || {})) sf[k] = Object.assign({}, v, {img:''}); save('etm_pub', {stock:j.stock, eliminados:j.eliminados, nuevos:sf}); }
   }catch(e){ /* sin internet: se queda lo último */ }
 }
-window.addEventListener('online', ()=>{ if(isGuest()) loadPublic().then(()=>{ rebuildCodes(); render(); }); });
+window.addEventListener('online', ()=>{ if(isGuest()) loadPublic().then(()=>{ rebuildCodes(); render(); repintarBus(); }); });
 function stockOf(ref){ if(isGuest()) return Number(PUB.stock[ref]) || 0; const row = view().inv[ref]; return row ? Number(row.stock) || 0 : 0; }
 
 /* ---------- catálogo ---------- */
@@ -597,7 +598,7 @@ async function pull(){
       if(r.id === 'receiving' && !r.deleted){ cache.rec = r.data; cache.recV = r.version; }
     }
     cache.seqDocs = docs.seq;
-    saveCache(); rebuildCodes(); render(); refreshChip();
+    saveCache(); rebuildCodes(); render(); refreshChip(); repintarBus();
   }catch(e){ if(e.auth){ doLogout(); } refreshChip(); }
   finally{ pulling = false; if(pullAgain){ pullAgain = false; pull(); } }
 }
@@ -1361,15 +1362,29 @@ async function abrirEuroMulti(){
   if(w) w.location.replace(url); else location.href = url;
 }
 $('btnEM').onclick = abrirEuroMulti;
+/* (09-dic-2026) Pantalla de carga (igual que EuroMulti): se queda hasta que llegan los artículos con su cantidad.
+   Si no hay internet se quita y se ve lo último guardado. Tope 25 s. */
+let _cargaT = null;
+function cargaIni(){ const c = $('mCarga'); if(!c) return; c.classList.remove('fuera'); c.classList.add('on'); c.querySelector('.bar i').style.width = '15%'; c.querySelector('.s').textContent = 'CARGANDO ARTÍCULOS';
+  clearTimeout(_cargaT); _cargaT = setTimeout(cargaFin, 25000); }
+function cargaPaso(t, p){ const c = $('mCarga'); if(!c || !c.classList.contains('on')) return; if(t) c.querySelector('.s').textContent = t; if(p) c.querySelector('.bar i').style.width = p + '%'; }
+function cargaFin(){ const c = $('mCarga'); if(!c || !c.classList.contains('on') || c.classList.contains('fuera')) return; clearTimeout(_cargaT);
+  c.querySelector('.bar i').style.width = '100%'; c.querySelector('.s').textContent = 'LISTO';
+  setTimeout(()=>{ c.classList.add('fuera'); setTimeout(()=>{ c.classList.remove('on', 'fuera'); }, 650); }, 250); }
+// vuelve a pintar la lista del buscador con las cantidades nuevas (sin perder lo que ya se bajó con el scroll)
+function repintarBus(){ try{ if(currentTab === 'bus' && document.activeElement !== $('inBus')) doSearch(true); }catch(e){} }
+
 async function startGuest(){
   cfg.guest = true; save(LS.cfg, cfg);
   $('login').style.display = 'none'; $('who').textContent = 'Cliente · consulta de artículos';
   document.querySelectorAll('nav button[data-tab=rec], nav button[data-tab=inv], #btnEM').forEach(b=>b.style.display = 'none');
   $('btnSalir').innerHTML = '<span>🔑</span>Entrar';
-  setChip('', 'Cargando…');
+  setChip('', 'Cargando…'); cargaIni();
   if(!PRODUCTS.length){ try{ await loadCatalog(); }catch(e){ toast('No se pudo cargar el catálogo.', 'bad'); } }
+  cargaPaso('CARGANDO DISPONIBILIDAD', 55);
   rebuildCodes(); setTab('bus');                                   // enseña ya lo último guardado
-  await loadPublic(); rebuildCodes(); render();
+  if(Object.keys(PUB.stock || {}).length) cargaFin();              // ya hay cantidades guardadas: se ven de una vez
+  await loadPublic(); rebuildCodes(); render(); repintarBus(); cargaFin();
   setChip(navigator.onLine ? 'ok' : 'off', navigator.onLine ? '👀 Cliente' : '⚠ Sin internet');
 }
 async function startApp(){
@@ -1378,11 +1393,14 @@ async function startApp(){
   $('btnSalir').innerHTML = '<span>⇥</span>Salir';
   $('login').style.display = 'none';
   $('who').textContent = (cfg.nombre || cfg.usuario || '') + (isAdmin() ? '' : ' · solo búsqueda');
+  cargaIni();
   if(!PRODUCTS.length){ setChip('', 'Cargando catálogo…'); try{ await loadCatalog(); }catch(e){ toast('No se pudo cargar el catálogo.', 'bad'); } }
+  cargaPaso('CARGANDO DISPONIBILIDAD', 55);
   await cacheListo;   // la copia más nueva del inventario (de este celular) antes de pintar
   rebuildCodes(); render(); refreshChip();
   setTab('bus');   // primera pantalla: ver artículo y ubicación
-  connectLive(); pull(); runOps();
+  if(!navigator.onLine) cargaFin();   // sin internet: se ve lo guardado
+  connectLive(); pull().finally(cargaFin); runOps();
   setTimeout(()=>loadZX().catch(()=>{}), 1500);   // deja el lector listo (y guardado para usar sin internet)
 }
 
