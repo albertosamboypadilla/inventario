@@ -939,8 +939,8 @@ function srvSettings(){
 function srvSave(patch){ try{ localStorage.setItem(SRV_KEY, JSON.stringify(Object.assign(_srvLocal(), patch))); }catch(e){} }
 function serverConfigured(){ const s = srvSettings(); return !!(s.url && s.token); }
 let _srvConfigTried = false;
-/* Dos servidores: SAMBOY1 (principal) y SAMBOY2 (respaldo). Si SAMBOY1 no responde, la página
-   pasa sola a SAMBOY2; cuando SAMBOY1 vuelve (y SAMBOY2 ya le subió todo), regresa sola. */
+/* Dos servidores: BACKOP-HOME (principal, casa) y SAMBOY1 (laptop, respaldo). Si BACKOP-HOME no responde, la página
+   pasa sola a SAMBOY1; cuando BACKOP-HOME vuelve (y SAMBOY1 ya le subió todo), regresa sola. */
 window.EUROTRUCK_SERVER.urls = window.EUROTRUCK_SERVER.urls || [];
 async function srvProbe(u, ms){
   try{
@@ -958,7 +958,8 @@ async function loadServerConfig(){
   try{
     const ctl = new AbortController(); const t = setTimeout(()=>ctl.abort(), 3000);
     const r = await fetch('/api/config', {cache:'no-store', signal:ctl.signal}); clearTimeout(t);
-    if(r.ok){ const j = await r.json(); urls = [j && j.servidorUrl, j && j.servidorUrl2].filter(Boolean).map(u=>String(u).trim().replace(/\/+$/,'')); }
+    if(r.ok){ const j = await r.json(); urls = [j && j.servidorUrl, j && j.servidorUrl2].filter(Boolean).map(u=>String(u).trim().replace(/\/+$/,''));
+      if(j && j.impresoraUrl) window.EUROTRUCK_SERVER.impresora = String(j.impresoraUrl).trim().replace(/\/+$/,''); }
   }catch(e){}
   if(!urls.length) return;
   window.EUROTRUCK_SERVER.urls = urls;
@@ -975,12 +976,12 @@ function srvVigilar(){
     const [p, r] = window.EUROTRUCK_SERVER.urls; const act = window.EUROTRUCK_SERVER.url;
     if(act === p){
       if((await srvProbe(p)) || (await srvProbe(p))) return;   // dos intentos antes de cambiar
-      if(await srvProbe(r)) srvCambiar(r, 'SAMBOY1 no responde: ahora trabajas con SAMBOY2. Todo se sincroniza solo.');
+      if(await srvProbe(r)) srvCambiar(r, 'BACKOP-HOME no responde: ahora trabajas con SAMBOY1 (laptop). Todo se sincroniza solo.');
     } else {
       if(!(await srvProbe(p))) return;
       const s = await srvProbe(r);
-      if(s && s.replica && s.replica.pendientes > 0) return;   // esperar a que SAMBOY2 le suba todo a SAMBOY1
-      srvCambiar(p, 'SAMBOY1 volvió: trabajas otra vez con el servidor principal.');
+      if(s && s.replica && s.replica.pendientes > 0) return;   // esperar a que SAMBOY1 (laptop) le suba todo a BACKOP-HOME
+      srvCambiar(p, 'BACKOP-HOME volvió: trabajas otra vez con el servidor principal.');
     }
   }, 20000);
 }
@@ -4346,15 +4347,29 @@ function etDataFor(ref){ const p = PRODUCTS_BY_REF[ref] || {ref}; return {sku: p
 function etSample(){ const r = (typeof lastAddedRef !== 'undefined' && lastAddedRef && PRODUCTS_BY_REF[lastAddedRef]) ? lastAddedRef : null;
   return r ? etDataFor(r) : {sku:'1.24265', title:'Torica, bomba de aceite', brand:'Scania', barcode:'00123', oe:'Scania:1411851'}; }
 function etRefreshPreviews(){ const d = etSample(); document.querySelectorAll('.et-prev-wrap').forEach(w=>w.innerHTML = '<small>Vista previa (2" x 1"):</small>' + etPreviewHtml(d)); }
+// La Zebra está en la laptop (SAMBOY1), que es la que escanea: las etiquetas van a su servidor aunque la página trabaje con BACKOP-HOME.
+// Si la laptop no contesta o no encuentra la Zebra, se prueba el servidor con el que trabaja la página.
+async function etImprimir(zpl){
+  const sv = srvSettings(); const imp = (window.EUROTRUCK_SERVER && window.EUROTRUCK_SERVER.impresora) || '';
+  const urls = [...new Set([imp, sv.url].filter(Boolean))]; let primero = null;
+  for(const u of urls){
+    let r; try{ r = await fetch(u + '/api/imprimir', {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer ' + sv.token}, body: JSON.stringify({zpl})}); }
+    catch(e){ primero = primero || new Error('La PC de la Zebra no responde'); continue; }
+    const j = await r.json().catch(()=>({}));
+    if(r.ok) return j;
+    const err = new Error(j.error || ('error ' + r.status));
+    if(r.status === 400 || r.status === 403) throw err;   // etiqueta mala o sin permiso: igual en las dos PC
+    primero = primero || err;                             // 503 sin Zebra, 401 sesión aún no copiada, etc.: probar la siguiente
+  }
+  throw primero || new Error('Sin servidor');
+}
 async function etPrintSku(ref, auto){
   const p = PRODUCTS_BY_REF[ref]; if(!p) return;
   if(etFields().barcode && !internalCodes[ref]) await ensureInternalCodes([ref]);
   const sv = srvSettings();
   if(!sv.url || !sv.token){ if(!auto){ playErrorSound(); showToast('Para imprimir hay que iniciar sesión (conectado al servidor).'); } return; }
   try{
-    const r = await fetch(sv.url + '/api/imprimir', {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer ' + sv.token}, body: JSON.stringify({zpl: etLabelZpl(etDataFor(ref), auto ? etCopies() : 1)})});
-    const j = await r.json().catch(()=>({}));
-    if(!r.ok) throw new Error(j.error || ('error ' + r.status));
+    await etImprimir(etLabelZpl(etDataFor(ref), auto ? etCopies() : 1));
     if(!auto) showToast('🖨 Etiqueta impresa: ' + (p.sku || p.ref));
   }catch(e){ playErrorSound(); showToast('🖨 No se pudo imprimir la etiqueta: ' + e.message); }
 }
@@ -4371,8 +4386,7 @@ function etMountToggles(){
 async function etTestPrint(){
   const sv = srvSettings(); if(!sv.url || !sv.token){ playErrorSound(); showToast('Inicia sesión para usar la impresora.'); return; }
   try{
-    const r = await fetch(sv.url + '/api/imprimir', {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer ' + sv.token}, body: JSON.stringify({zpl: etLabelZpl(etSample())})});
-    const j = await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error || ('error ' + r.status));
+    const j = await etImprimir(etLabelZpl(etSample()));
     playAddSound(); showToast('🖨 Prueba enviada a ' + (j.impresora || 'la Zebra'));
   }catch(e){ playErrorSound(); showToast('🖨 ' + e.message); }
 }

@@ -229,6 +229,7 @@ nav button.on span{transform:scale(1.1)}
 
 <nav>
   <button class="on" data-tab="bus"><span>📍</span>Ver artículo</button>
+  <button id="btnEM"><span>🚛</span>EuroMulti</button>
   <button data-tab="rec"><span>🚚</span>Recepción</button>
   <button data-tab="inv"><span>📦</span>Inventario</button>
   <button id="btnSalir"><span>⇥</span>Salir</button>
@@ -245,7 +246,7 @@ nav button.on span{transform:scale(1.1)}
    Guarda en el mismo servidor de la PC que la página del inventario, con el
    mismo formato: lo que se escanea aquí aparece al instante en las PC.
    ════════════════════════════════════════════════════════════════════════ */
-const DEFAULT_SERVER = 'https://samboy.tail0ccce7.ts.net';
+const DEFAULT_SERVER = 'https://backop-home.taile030c1.ts.net';
 const APP = 'eurotruck';
 const LS = { cfg:'etm_cfg', ops:'etm_ops', area:'etm_area', cache:'etm_cache' };
 const MAIN_ADMINS = ['albertosamboy89@gmail.com','alberto','admin2'];
@@ -382,8 +383,8 @@ const locLabel = l=>{ if(!l) return 'Pendiente'; const m = /^([^/]+)\/([^/]+)$/.
 const PH = '../img/mascota-rinoceronte.svg';
 
 /* ---------- servidor ---------- */
-/* Dos servidores: SAMBOY1 (principal) y SAMBOY2 (respaldo). Si SAMBOY1 no responde se pasa
-   solo a SAMBOY2, y vuelve a SAMBOY1 cuando regresa (y SAMBOY2 ya le subió todo). */
+/* Dos servidores: BACKOP-HOME (principal, PC de la casa siempre prendida) y SAMBOY1 (laptop, respaldo).
+   Si BACKOP-HOME no responde se pasa solo a SAMBOY1, y vuelve cuando regresa (y SAMBOY1 ya le subió todo). */
 let _srvElegido = false, _srvVig = null, _srvCambiando = false;
 async function probe(u, ms){
   try{ const c = new AbortController(); const t = setTimeout(()=>c.abort(), ms || 4000);
@@ -395,6 +396,7 @@ async function serverUrl(){
   _srvElegido = true;
   try{ const r = await fetch('/api/config', {cache:'no-store'}); if(r.ok){ const j = await r.json();
     const us = [j.servidorUrl, j.servidorUrl2].filter(Boolean).map(u=>String(u).trim().replace(/\/+$/,''));
+    if(j.impresoraUrl) cfg.impresora = String(j.impresoraUrl).trim().replace(/\/+$/,'');
     if(us.length){ cfg.urls = us; save(LS.cfg, cfg); } } }catch(e){}
   const us = (cfg.urls && cfg.urls.length) ? cfg.urls : [cfg.url || DEFAULT_SERVER];
   const antes = cfg.url;
@@ -411,11 +413,11 @@ function vigilar(){
     const [p, r] = cfg.urls;
     if(cfg.url === p){
       if((await probe(p)) || (await probe(p))) return;
-      if(await probe(r)) cambiar(r, 'SAMBOY1 no responde: usando SAMBOY2');
+      if(await probe(r)) cambiar(r, 'BACKOP-HOME no responde: usando SAMBOY1 (laptop)');
     } else {
       if(!(await probe(p))) return;
       const s = await probe(r); if(s && s.replica && s.replica.pendientes > 0) return;
-      cambiar(p, 'SAMBOY1 volvió: usando el principal');
+      cambiar(p, 'BACKOP-HOME volvió: usando el principal');
     }
   }, 20000);
 }
@@ -708,8 +710,19 @@ async function etEnviar(ref, copias){
     const r = await fetch(cfg.url + '/api/' + APP + '/codigos', {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer ' + cfg.token}, body: JSON.stringify({refs:[ref]})});
     const j = await r.json().catch(()=>({})); if(j.codes && j.codes[ref]){ data.barcode = j.codes[ref]; try{ cache.meta = cache.meta || {}; cache.meta.internalCodes = Object.assign({}, cache.meta.internalCodes, {[ref]: j.codes[ref]}); }catch(e){} }
   }
-  const r = await fetch(cfg.url + '/api/imprimir', {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer ' + cfg.token}, body: JSON.stringify({zpl: etLabelZpl(data, copias)})});
-  const j = await r.json().catch(()=>({})); if(!r.ok){ const e = new Error(j.error || ('error ' + r.status)); e.server = true; throw e; }
+  // La Zebra está en la laptop (SAMBOY1): la etiqueta va a su servidor; si no contesta o no tiene la Zebra, al servidor con el que se trabaja.
+  // Si ninguna contesta, el error no es "del servidor" y la etiqueta queda en cola.
+  const zpl = etLabelZpl(data, copias), urls = [...new Set([cfg.impresora, cfg.url].filter(Boolean))]; let primero = null;
+  for(const u of urls){
+    let r; try{ r = await fetch(u + '/api/imprimir', {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer ' + cfg.token}, body: JSON.stringify({zpl})}); }
+    catch(e){ continue; }
+    const j = await r.json().catch(()=>({})); if(r.ok) return;
+    const e = new Error(j.error || ('error ' + r.status)); e.server = true;
+    if(r.status === 400 || r.status === 403) throw e;
+    primero = primero || e;
+  }
+  if(primero) throw primero;
+  throw new Error('La PC de la Zebra no responde');
 }
 async function etPrintSku(ref, auto){
   const p = BY_REF[ref]; if(!p) return;
@@ -1285,10 +1298,28 @@ function doLogout(){
   cfg.token = ''; save(LS.cfg, cfg); stopCam(); try{ es && es.close(); }catch(e){}
   $('login').style.display = 'flex';
 }
+/* 🚛 EuroMulti: solo el camión 3D a pantalla completa (buscar por VIN/chasis y por N.º de pieza o SKU).
+   Corre en BACKOP-HOME y, de respaldo, en SAMBOY1 (más las direcciones viejas); se usa la primera de la lista que conteste. Se manda el pase (#t=…) para no pedir la clave otra vez. */
+const EUROMULTIS = ['https://backop-home.taile030c1.ts.net:8443/', 'https://samboy1.tail0ccce7.ts.net:8443/', 'https://samboy2.tail0ccce7.ts.net:8443/', 'https://samboy1.taile030c1.ts.net:8443/'];
+function emVivo(u){ return new Promise(ok=>{ const c = new AbortController(), tm = setTimeout(()=>{ c.abort(); ok(false); }, 6000);
+  fetch(u + 'favicon.ico?_=' + Date.now(), {mode:'no-cors', cache:'no-store', signal:c.signal}).then(()=>{ clearTimeout(tm); ok(true); }, ()=>{ clearTimeout(tm); ok(false); }); }); }
+async function abrirEuroMulti(){
+  if(!cfg.token){ toast('Para EuroMulti inicia sesión.', 'bad'); return; }
+  // la pestaña se abre ya (si no, el teléfono la bloquea por esperar)
+  const w = window.open('', '_blank');
+  if(w){ try{ w.opener = null; w.document.open(); w.document.write('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EuroMulti</title>' +
+    '<body style="margin:0;height:100vh;background:#081a3d;color:#fff;display:grid;place-items:center;font:600 15px system-ui;letter-spacing:1px"><div id="s">CONECTANDO CON EUROMULTI…</div></body>'); w.document.close(); }catch(e){} }
+  const res = EUROMULTIS.map(u=>emVivo(u).then(ok=>ok ? u : null));
+  let base = await res[0]; if(!base) base = (await Promise.all(res)).find(Boolean) || null;
+  if(!base){ if(w){ try{ w.document.getElementById('s').textContent = 'EuroMulti no responde en ninguna de las dos PC.'; }catch(e){} } else toast('EuroMulti no responde.', 'bad'); return; }
+  const url = base + '?v=camion#t=' + encodeURIComponent(cfg.token);
+  if(w) w.location.replace(url); else location.href = url;
+}
+$('btnEM').onclick = abrirEuroMulti;
 async function startGuest(){
   cfg.guest = true; save(LS.cfg, cfg);
   $('login').style.display = 'none'; $('who').textContent = 'Cliente · consulta de artículos';
-  document.querySelectorAll('nav button[data-tab=rec], nav button[data-tab=inv]').forEach(b=>b.style.display = 'none');
+  document.querySelectorAll('nav button[data-tab=rec], nav button[data-tab=inv], #btnEM').forEach(b=>b.style.display = 'none');
   $('btnSalir').innerHTML = '<span>🔑</span>Entrar';
   setChip('', 'Cargando…');
   if(!PRODUCTS.length){ try{ await loadCatalog(); }catch(e){ toast('No se pudo cargar el catálogo.', 'bad'); } }
@@ -1297,7 +1328,7 @@ async function startGuest(){
 }
 async function startApp(){
   cfg.guest = false; save(LS.cfg, cfg);
-  document.querySelectorAll('nav button[data-tab=rec], nav button[data-tab=inv]').forEach(b=>b.style.display = '');
+  document.querySelectorAll('nav button[data-tab=rec], nav button[data-tab=inv], #btnEM').forEach(b=>b.style.display = '');
   $('btnSalir').innerHTML = '<span>⇥</span>Salir';
   $('login').style.display = 'none';
   $('who').textContent = (cfg.nombre || cfg.usuario || '') + (isAdmin() ? '' : ' · solo búsqueda');
