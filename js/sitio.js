@@ -483,18 +483,29 @@ window.EPC = EPC;
    El EPC anterior queda en el código, apagado: para volver a él, borra este bloque. */
 (() => {
   // EuroMulti corre en las dos PC. Se usa la primera que conteste (igual que el cambio automático de servidor de la página):
-  // SAMBOY2 y, si está apagada, SAMBOY1 (servidor dos, respaldo).
-  const EUROMULTIS = ['https://samboy2.tail0ccce7.ts.net:8443/', 'https://samboy1.taile030c1.ts.net:8443/'];
+  // BACKOP-HOME (casa, siempre prendida) y, si no responde, SAMBOY1 (laptop). Las dos últimas son las direcciones viejas (por si el cambio de nombre no ha terminado).
+  const EUROMULTIS = ['https://backop-home.taile030c1.ts.net:8443/', 'https://samboy1.tail0ccce7.ts.net:8443/', 'https://samboy2.tail0ccce7.ts.net:8443/', 'https://samboy1.taile030c1.ts.net:8443/'];
   const vivo = u => new Promise(ok => { const c = new AbortController(), tm = setTimeout(() => { c.abort(); ok(false); }, 6000);
     fetch(u + 'favicon.ico?_=' + Date.now(), { mode: 'no-cors', cache: 'no-store', signal: c.signal }).then(() => { clearTimeout(tm); ok(true); }, () => { clearTimeout(tm); ok(false); }); });
   EPC.abrir = async vin => { const v = leerVIN(String(vin || '')), ch = (v && (v.vin || v.chasis)) || '';
-    // con sesión abierta en la página, se manda el pase (#t=…, no viaja al servidor en la dirección) para no pedir la clave otra vez
+    // EuroMulti no tiene clave propia: solo se abre con la sesión de la página, que se manda como pase (#t=…, no viaja al servidor en la dirección)
     let t = ''; try { const sv = typeof srvSettings === 'function' ? srvSettings() : null; if (typeof currentUser !== 'undefined' && currentUser && sv && sv.token) t = sv.token; } catch (e) {}
-    const resto = (ch ? '?ch=' + encodeURIComponent(ch) : '') + (t ? '#t=' + encodeURIComponent(t) : '');
+    if (!t) { try { if (typeof showToast === 'function') showToast(tr2('Inicia sesión para abrir EuroMulti.', 'Sign in to open EuroMulti.')); if (typeof openLogin === 'function') openLogin(); } catch (e) {} return; }
+    const resto = (ch ? '?ch=' + encodeURIComponent(ch) : '') + '#t=' + encodeURIComponent(t);
     // la pestaña se abre ya (si no, el navegador la bloquea por esperar); luego se manda al EuroMulti que conteste
-    const w = window.open('', '_blank'); if (w) { try { w.opener = null; w.document.title = 'EuroMulti'; w.document.body.style.cssText = 'font:16px system-ui;background:#0b1220;color:#cbd5e1;display:grid;place-items:center;height:100vh;margin:0'; w.document.body.textContent = 'Abriendo EuroMulti…'; } catch (e) {} }
-    let base = null; for (const u of EUROMULTIS) { if (await vivo(u)) { base = u; break; } }
-    if (!base) { if (w) { try { w.document.body.textContent = 'EuroMulti no responde en ninguna de las dos PC. Revisa que alguna esté encendida.'; } catch (e) {} } return; }
+    // pantalla de carga EuroMulti (la misma que sigue dentro de EuroMulti hasta que estén todas las piezas)
+    const w = window.open('', '_blank'); if (w) { try { w.opener = null; w.document.open(); w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>EuroMulti</title><style>' +
+      'body{margin:0;height:100vh;background:radial-gradient(circle at 50% 40%,#173a78,#081a3d 70%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-family:Segoe UI,Arial,sans-serif}' +
+      '.r{position:relative;width:200px;height:200px;display:flex;align-items:center;justify-content:center}.r:before,.r:after{content:"";position:absolute;border-radius:50%;border:5px solid transparent}' +
+      '.r:before{inset:0;border-color:#ffffff1a;border-top-color:#5aa0ff;animation:g 1s linear infinite}.r:after{inset:14px;border-width:3px;border-bottom-color:#8fc1ff;animation:g 1.6s linear infinite reverse}' +
+      'img{width:120px;border-radius:50%;background:#fff;padding:14px;box-shadow:0 0 30px #5aa0ff66;animation:l 2s ease-in-out infinite}.t{font-weight:800;font-size:28px;letter-spacing:2px}' +
+      '.b{width:260px;height:6px;border-radius:4px;background:#ffffff22;overflow:hidden}.b i{display:block;height:100%;width:30%;background:linear-gradient(90deg,#2f6fd1,#8fc1ff);border-radius:4px;animation:m 1.3s ease-in-out infinite}' +
+      '#s{font-size:13px;letter-spacing:2px;opacity:.85;text-align:center;max-width:320px}@keyframes g{to{transform:rotate(360deg)}}@keyframes l{50%{transform:scale(1.05)}}@keyframes m{0%{margin-left:-30%}100%{margin-left:100%}}' +
+      '</style></head><body><div class="r"><img src="' + location.origin + '/img/logo-carga.jpg" alt=""></div><div class="t">EUROTRUCK MULTI</div><div class="b"><i></i></div><div id="s">CONECTANDO CON EUROMULTI…</div></body></html>'); w.document.close(); } catch (e) {} }
+    // se prueban todas a la vez (antes una tras otra: si la primera estaba apagada se perdían segundos); gana la primera de la lista que conteste
+    const res = EUROMULTIS.map(u => vivo(u).then(ok => ok ? u : null));
+    let base = await res[0]; if (!base) base = (await Promise.all(res)).find(Boolean) || null;
+    if (!base) { if (w) { try { const e = w.document.getElementById('s'); if (e) e.textContent = 'EUROMULTI NO RESPONDE EN NINGUNA DE LAS DOS PC. REVISA QUE ALGUNA ESTÉ ENCENDIDA.'; else w.document.body.textContent = 'EuroMulti no responde en ninguna de las dos PC.'; } catch (e) {} } return; }
     if (w) w.location.replace(base + resto); else window.open(base + resto, '_blank', 'noopener'); };
 })();
 
