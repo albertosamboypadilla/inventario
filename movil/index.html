@@ -1372,7 +1372,7 @@ function cargaFin(){ const c = $('mCarga'); if(!c || !c.classList.contains('on')
   c.querySelector('.bar i').style.width = '100%'; c.querySelector('.s').textContent = 'LISTO';
   setTimeout(()=>{ c.classList.add('fuera'); setTimeout(()=>{ c.classList.remove('on', 'fuera'); }, 650); }, 250); }
 // vuelve a pintar la lista del buscador con las cantidades nuevas (sin perder lo que ya se bajó con el scroll)
-function repintarBus(){ try{ if(currentTab === 'bus' && document.activeElement !== $('inBus')) doSearch(true); }catch(e){} }
+function repintarBus(){ try{ if(currentTab === 'bus') doSearch(true); }catch(e){} }   // no toca lo escrito: solo vuelve a pintar con las cantidades nuevas
 
 async function startGuest(){
   cfg.guest = true; save(LS.cfg, cfg);
