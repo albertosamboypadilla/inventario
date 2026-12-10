@@ -341,11 +341,17 @@ button{font-family:inherit;}
 .btn-original:hover{color:#fff;border-color:rgba(255,255,255,.35);}
 .btn-conector{color:#ffc98a;background:rgba(255,138,30,.13);border:1px solid rgba(255,138,30,.5);}
 .btn-conector:hover{background:rgba(255,138,30,.3);}
-/* (10-dic-2026) Con el botón "Conector" (solo admin) son 3 botones en la fila — se reparten
-   en 3 columnas iguales en vez de ir uno en una línea aparte, para que se vean cuadrados. */
+.btn-gtin{color:#9fc2ff;background:rgba(45,118,255,.13);border:1px solid rgba(45,118,255,.48);}
+.btn-gtin:hover{background:rgba(45,118,255,.3);}
+/* (10-dic-2026) Con el botón "GTIN" (cualquier usuario logueado) son 3 botones en la fila,
+   y con "Conector" además (solo admin) son 4 — se reparten en columnas iguales en vez de ir
+   uno en una línea aparte, para que se vean cuadrados. */
 .product-footer-row--3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
 .product-footer-row--3 button, .product-footer-row--3 a{justify-content:center;padding:8px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-@media(max-width:380px){.product-footer-row--3{grid-template-columns:1fr 1fr;}.product-footer-row--3 .btn-conector{grid-column:1 / -1;}}
+@media(max-width:380px){.product-footer-row--3{grid-template-columns:1fr 1fr;}.product-footer-row--3 .btn-gtin{grid-column:1 / -1;}}
+.product-footer-row--4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+.product-footer-row--4 button, .product-footer-row--4 a{justify-content:center;padding:8px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+@media(max-width:480px){.product-footer-row--4{grid-template-columns:1fr 1fr;}}
 
 /* ===== HEADER: auth + cart trigger ===== */
 .auth-button{display:flex;align-items:center;gap:6px;padding:6px 11px;color:#dce8ff;font:700 .72rem var(--technical);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.18);border-radius:5px;cursor:pointer;transition:all .16s;}

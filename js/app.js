@@ -1778,9 +1778,10 @@ function productCardHtml(p){
         ${stockPillHtml(inv.stock)}
         <span class="stock-location">📍 ${locLine}</span>
       </div>
-      <div class="product-footer-row${currentUser && currentUser.role==='admin' ? ' product-footer-row--3' : ''}">
+      <div class="product-footer-row${currentUser ? (currentUser.role==='admin' ? ' product-footer-row--4' : ' product-footer-row--3') : ''}">
         <button class="btn-cart" onclick="event.stopPropagation();addToCart('${p.ref}')">+ ${tr('Carrito','Cart')}</button>
         <a class="btn-original" href="${p.sourceUrl}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${tr('Ver original ↗','View original ↗')}</a>
+        ${currentUser ? `<button class="btn-gtin" title="Agregar un código de barra (ej. si es viejo)" onclick="event.stopPropagation();openArticleDetailAndAddGtin('${p.ref}')">🏷️ GTIN</button>` : ''}
         ${currentUser && currentUser.role==='admin' ? `<button class="btn-conector" title="Enlazar con otro producto" onclick="event.stopPropagation();openArticleDetailAndLink('${p.ref}')">🔗 Conector</button>` : ''}
       </div>
     </div>
@@ -4081,6 +4082,16 @@ function openArticleDetailAndLink(ref){
   linkPickerOpen = true;
   renderArticleDetail();
   setTimeout(()=>{ const el=document.getElementById('linkPickerInput'); if(el) el.focus(); }, 60);
+}
+// (10-dic-2026) Botón "🏷️ GTIN" de la tarjeta del catálogo (cualquier usuario logueado):
+// abre la ficha directo en Códigos y referencias para agregar un código de barra
+// (ej. uno viejo que el fabricante ya no usa) sin tocar el enlace de productos.
+function openArticleDetailAndAddGtin(ref){
+  if(!currentUser) return;
+  openArticleDetail(ref);
+  articleDetailTab = 'codigos';
+  renderArticleDetail();
+  setTimeout(()=>{ const el=document.getElementById('artAddGtinInput'); if(el) el.focus(); }, 60);
 }
 function closeArticleDetail(){
   const ov = document.getElementById('articleDetailOverlay');
