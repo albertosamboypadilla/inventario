@@ -188,7 +188,7 @@ try{if(navigator.onLine)fetch('/version.json?t='+Date.now(),{cache:'no-store'}).
     <div class="catalog-toolbar">
       <div class="catalog-search et-search">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input type="text" id="catalogSearch" autocomplete="off" data-en-placeholder="Reference, original number (OE), barcode or description…" placeholder="Referencia, número original (OE), código de barras o descripción…">
+        <input type="text" id="catalogSearch" autocomplete="off" data-en-placeholder="Search article, original No. or SKU…" placeholder="Buscar artículo, No. original o SKU…">
         <button type="button" class="scan-camera-btn" title="Escanear código con la cámara" onclick="openBarcodeScanner(code=>{ document.getElementById('catalogSearch').value = code; searchTerm = code; visibleCount = PAGE_SIZE; renderProducts(); closeBarcodeScanner(); })"><svg viewBox="0 0 24 24"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M7 12h10"/></svg></button>
       </div>
     </div>
