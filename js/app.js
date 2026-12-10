@@ -1675,6 +1675,26 @@ function sortBySearch(list, q){
   rows.sort((a, b)=> a.r - b.r || (a.r <= 2 ? a.l - b.l : 0) || _skuCollator.compare(a.s, b.s));
   return rows.map(x=>x.p);
 }
+// (10-dic-2026) Enlazar productos: si alguno de los resultados tiene productos enlazados
+// (inv.enlaces — ver addProductLink), los agrega al final para que "aparezcan todas" al
+// buscar cualquier SKU/GTIN/número original de UNO solo de un grupo de piezas enlazadas.
+function expandWithLinkedRefs(list){
+  if(!list.length) return list;
+  const have = new Set(list.map(p=>p.ref));
+  const extra = [];
+  list.forEach(p=>{
+    const inv = peekInv(p.ref);
+    (Array.isArray(inv.enlaces) ? inv.enlaces : []).forEach(r=>{
+      if(have.has(r) || isDeleted(r)) return;
+      const lp = PRODUCTS_BY_REF[r];
+      if(!lp) return;
+      if(activeBrand!=='Todas' && lp.brand!==activeBrand) return;
+      have.add(r);
+      extra.push(lp);
+    });
+  });
+  return extra.length ? list.concat(extra) : list;
+}
 function getFilteredProducts(){
   const q = searchTerm.toLowerCase().replace(/^\*+|\*+$/g,''); // quitar asteriscos Code 39
   const _nq = normSku(q);
@@ -1758,9 +1778,10 @@ function productCardHtml(p){
         ${stockPillHtml(inv.stock)}
         <span class="stock-location">📍 ${locLine}</span>
       </div>
-      <div class="product-footer-row">
+      <div class="product-footer-row${currentUser && currentUser.role==='admin' ? ' product-footer-row--3' : ''}">
         <button class="btn-cart" onclick="event.stopPropagation();addToCart('${p.ref}')">+ ${tr('Carrito','Cart')}</button>
         <a class="btn-original" href="${p.sourceUrl}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${tr('Ver original ↗','View original ↗')}</a>
+        ${currentUser && currentUser.role==='admin' ? `<button class="btn-conector" title="Enlazar con otro producto" onclick="event.stopPropagation();openArticleDetailAndLink('${p.ref}')">🔗 Conector</button>` : ''}
       </div>
     </div>
   </article>`;
@@ -4036,15 +4057,30 @@ function submitNewArticle(){
 
 /* ================= FICHA DE ARTÍCULO (detalle al tocar un artículo) ================= */
 let articleDetailRef = null;
+let articleDetailTab = 'resumen';   // (10-dic-2026) pestaña activa de la ficha: resumen | codigos | zebra | precio | conteo | editar
+let linkPickerOpen = false;         // (10-dic-2026) si está abierto el buscador para enlazar productos
+let linkPickerQuery = '';
 let zplConfig = { start: 1, qty: 1, showInternal: true, showBarcode: true, showSku: true, showName: true };
 
 function openArticleDetail(ref){
   const p = PRODUCTS_BY_REF[ref];
   if(!p) return;
   articleDetailRef = ref;
+  articleDetailTab = 'resumen';
+  linkPickerOpen = false;
+  linkPickerQuery = '';
   zplConfig = { start: 1, qty: 1, showInternal: true, showBarcode: true, showSku: true, showName: true };
   renderArticleDetail();
   document.getElementById('articleDetailOverlay').classList.add('is-open');
+}
+// (10-dic-2026) Botón "🔗 Conector" de la tarjeta del catálogo (solo administradores):
+// abre la ficha directo en Resumen con el buscador de enlace ya abierto.
+function openArticleDetailAndLink(ref){
+  if(!currentUser || currentUser.role!=='admin') return;
+  openArticleDetail(ref);
+  linkPickerOpen = true;
+  renderArticleDetail();
+  setTimeout(()=>{ const el=document.getElementById('linkPickerInput'); if(el) el.focus(); }, 60);
 }
 function closeArticleDetail(){
   const ov = document.getElementById('articleDetailOverlay');
@@ -4061,57 +4097,49 @@ function renderArticleDetail(){
   const principalGtin = p.gtin || inv.gtin || '';
   const altCodes = Array.isArray(inv.altCodes) ? inv.altCodes : [];
   const locParts = (inv.location||'').split('/');
+  const isAdmin = currentUser && currentUser.role==='admin';
+  const linkedRefs = getLinkedRefs(ref);
 
-  content.innerHTML = `
-    <button class="modal-close" onclick="closeArticleDetail()" aria-label="Cerrar">✕</button>
-    <span class="art-sku-chip">SKU ${p.sku}</span>
-    <div class="art-codes">
-      <div>Código interno Zebra: ${internalCode}</div>
-      <div>Código externo: ${p.ref}</div>
-      <div>GTIN: ${principalGtin || 'No asignado'}</div>
-    </div>
-    <div class="art-head">
-      <div class="art-head-img" onclick="openZoom('${ref}')"><img src="${p.img||''}" alt="" onerror="this.src='img/mascota-rinoceronte.svg'"></div>
-      <div class="art-head-body">
-        <div class="art-head-title">${p.title}</div>
-        <div class="art-head-brand">${MARCA_FIJA} · ${p.brand}</div>
-        <div class="art-head-desc">${p.applications || p.cat || ''}</div>
-        <div class="art-stat-row">
-          <div class="art-stat-box"><span>Existencia</span><b>${inv.stock||0}</b></div>
-          ${inv.piso ? `<div class="art-stat-box art-stat-piso"><span>📍 Piso</span><b style="font-size:1.4rem;">${inv.piso}</b></div>` : ''}
-          <div class="art-stat-box"><span>Ubicación actual</span><b style="font-size:.86rem;">${formatLocationLabel(inv.location)}${extraLocs(inv).map(l=>`<br><span class="extra-loc" title="Quitar esta ubicación" onclick="removeExtraLocation('${ref}','${l}')">＋ ${formatLocationLabel(l)} ✕</span>`).join('')}</b></div>
-        </div>
-        <div class="art-actions-row">
-          ${currentUser && currentUser.role==='admin' ? `<button class="mini-btn mini-btn--wa" onclick="const s=document.getElementById('artEditSection'); s.scrollIntoView({behavior:'smooth',block:'start'}); setTimeout(()=>document.getElementById('artEdTitle').focus(),300)">✏️ Editar artículo</button>` : ''}
-          <button class="mini-btn" onclick="etPrintSku('${ref}')">🖨 Imprimir SKU grande</button>
-          <button class="mini-btn" onclick="document.getElementById('artAddGtinInput').focus()">Agregar otro GTIN</button>
-          <button class="mini-btn mini-btn--del" onclick="deleteArticleFromDetail('${ref}')">Eliminar artículo completo</button>
-        </div>
-      </div>
-    </div>
+  // (10-dic-2026) Ficha en pestañas: Resumen / Códigos y referencias / Zebra / Precio / Conteo / Editar.
+  const tabs = [
+    {id:'resumen', label:'Resumen'},
+    {id:'codigos', label:'Códigos y referencias'},
+    {id:'zebra', label:'Zebra'},
+    {id:'precio', label:'Precio'},
+    {id:'conteo', label:'Conteo'},
+  ];
+  if(isAdmin) tabs.push({id:'editar', label:'Editar'});
+  if(!tabs.some(t=>t.id===articleDetailTab)) articleDetailTab = 'resumen';
+  const tabBarHtml = `<div class="art-tabs">${tabs.map(t=>`<button class="art-tab-btn${articleDetailTab===t.id?' is-active':''}" onclick="switchArticleTab('${t.id}')">${t.label}</button>`).join('')}</div>`;
 
-    ${currentUser && currentUser.role==='admin' ? `<div class="art-section" id="artEditSection">
-      <div class="art-section-kicker">✏️ Editar artículo</div>
-      <p class="art-section-sub">Cambia los datos y presiona Guardar cambios. Se actualiza en todas las PC y celulares.</p>
-      <div class="art-price-row" style="margin-bottom:10px;">
-        <label style="flex:2;min-width:220px;">Nombre del artículo<input type="text" id="artEdTitle" value="${String(p.title||'').replace(/"/g,'&quot;')}"></label>
-        <label>Marca<input type="text" id="artEdBrand" value="${String(p.brand||'').replace(/"/g,'&quot;')}"></label>
-      </div>
-      <div class="art-price-row" style="margin-bottom:10px;">
-        <label>Categoría<input type="text" id="artEdCat" value="${String(p.cat||'').replace(/"/g,'&quot;')}"></label>
-        <label style="flex:2;min-width:220px;">Aplicaciones / vehículos<input type="text" id="artEdApps" value="${String(p.applications||'').replace(/"/g,'&quot;')}"></label>
-      </div>
-      <div class="art-price-row" style="margin-bottom:10px;">
-        <label>GTIN principal<input type="text" id="artEdGtin" value="${escH(principalGtin)}" placeholder="cualquier formato"></label>
-        <label style="flex:2;min-width:220px;">Foto — pegar URL<input type="text" id="artEdImgUrl" placeholder="https://... (déjalo vacío para no cambiarla)"></label>
-      </div>
-      <div class="art-price-row" style="margin-bottom:10px;align-items:center;">
-        <label>Foto — subir archivo<input type="file" id="artEdImgFile" accept="image/*" style="padding:6px 0"></label>
-        <div id="artEdImgPrev"></div>
-      </div>
-      <div class="art-price-row"><button class="mini-btn mini-btn--wa" style="padding:10px 16px;font-size:.85rem" onclick="saveArticleEdits('${ref}')">💾 Guardar cambios</button></div>
-    </div>` : ''}
+  const linkedChipsHtml = linkedRefs.length ? `<div class="linked-list">${linkedRefs.map(r=>{
+    const lp = PRODUCTS_BY_REF[r];
+    if(!lp) return '';
+    return `<div class="linked-chip" onclick="openArticleDetail('${r}')">
+      <img src="${lp.img||''}" alt="" onerror="this.src='img/mascota-rinoceronte.svg'">
+      <div class="linked-chip-body"><b>${escH(lp.title)}</b><span>SKU ${escH(r)}</span></div>
+      <span class="linked-chip-x" title="Quitar enlace" onclick="event.stopPropagation();removeProductLink('${ref}','${r}')">✕</span>
+    </div>`;
+  }).join('')}</div>` : `<p class="art-section-sub" style="margin:0 0 10px;">Todavía no tiene productos enlazados.</p>`;
+  const linkPickerHtml = linkPickerOpen ? `
+      <div class="link-picker">
+        <input type="text" id="linkPickerInput" placeholder="SKU, GTIN o número original…" value="${escH(linkPickerQuery)}" oninput="onLinkPickerInput(this.value)">
+        <div class="link-picker-results">${linkPickerResultsHtml(ref)}</div>
+      </div>` : '';
 
+  const panelsHtml = {
+    resumen: `
+    <div class="art-section">
+      <div class="art-section-kicker">🔗 Se vende/usa junto con</div>
+      <h4>Productos enlazados</h4>
+      <p class="art-section-sub">Enlaza aquí los productos que suelen llevarse juntos (ej. un kit de varias piezas). Al buscar cualquier SKU o número original de uno de ellos, van a aparecer todos juntos.</p>
+      ${linkedChipsHtml}
+      <div class="art-actions-row">
+        <button class="mini-btn mini-btn--wa" onclick="toggleLinkPicker()">${linkPickerOpen ? 'Cancelar' : '🔗 Enlazar producto'}</button>
+      </div>
+      ${linkPickerHtml}
+    </div>`,
+    codigos: `
     <div class="art-section">
       <div class="art-section-kicker">Códigos de barras</div>
       <h4>GTIN / códigos alternativos</h4>
@@ -4138,10 +4166,10 @@ function renderArticleDetail(){
         <input type="text" id="artAddOeInput" placeholder="Ej. Volvo 20514235 — varias separadas por coma">
         <button class="mini-btn mini-btn--wa" onclick="addOeRefFromInput('${ref}')">Guardar referencia</button>
       </div>
-    </div>
-
+    </div>`,
+    precio: `
     <div class="art-section">
-      <div class="art-section-kicker">Solo administrador</div>
+      <div class="art-section-kicker">Costo y venta final</div>
       <h4>Costo y venta final</h4>
       <p class="art-section-sub">Poné el precio en dólares en la casilla "Dólares" y se calcula solo en pesos en "Precio final" con la tasa del día (se puede ver/cambiar en la ventana de Cotizaciones).</p>
       <div class="art-price-row">
@@ -4150,8 +4178,8 @@ function renderArticleDetail(){
         <label>Dólares<input type="number" min="0" step="0.01" id="artDolaresInput" oninput="convertArtDolares('${ref}')" placeholder="US$"></label>
         <button class="mini-btn" onclick="saveArticlePrices('${ref}')">Guardar</button>
       </div>
-    </div>
-
+    </div>`,
+    zebra: `
     <div class="art-section">
       <div class="art-section-kicker">Impresora Zebra LP2824 Plus</div>
       <h4>Etiqueta de código de barras</h4>
@@ -4169,8 +4197,8 @@ function renderArticleDetail(){
       <div class="art-actions-row">
         <button class="mini-btn mini-btn--wa" onclick="downloadZpl('${ref}')">Descargar ZPL seleccionada</button>
       </div>
-    </div>
-
+    </div>`,
+    conteo: `
     <div class="art-section">
       <div class="art-section-kicker">Conteo rápido</div>
       <h4>Cantidad manual / caja</h4>
@@ -4181,9 +4209,130 @@ function renderArticleDetail(){
         <label>Cantidad<input type="number" min="1" value="1" id="artManualQty"></label>
       </div>
       <button class="mini-btn mini-btn--wa" onclick="sumarCantidadManualArticulo('${ref}')">+ Sumar cantidad manual</button>
+    </div>`,
+    editar: isAdmin ? `
+    <div class="art-section" id="artEditSection">
+      <div class="art-section-kicker">✏️ Editar artículo</div>
+      <p class="art-section-sub">Cambia los datos y presiona Guardar cambios. Se actualiza en todas las PC y celulares.</p>
+      <div class="art-price-row" style="margin-bottom:10px;">
+        <label style="flex:2;min-width:220px;">Nombre del artículo<input type="text" id="artEdTitle" value="${String(p.title||'').replace(/"/g,'&quot;')}"></label>
+        <label>Marca<input type="text" id="artEdBrand" value="${String(p.brand||'').replace(/"/g,'&quot;')}"></label>
+      </div>
+      <div class="art-price-row" style="margin-bottom:10px;">
+        <label>Categoría<input type="text" id="artEdCat" value="${String(p.cat||'').replace(/"/g,'&quot;')}"></label>
+        <label style="flex:2;min-width:220px;">Aplicaciones / vehículos<input type="text" id="artEdApps" value="${String(p.applications||'').replace(/"/g,'&quot;')}"></label>
+      </div>
+      <div class="art-price-row" style="margin-bottom:10px;">
+        <label>GTIN principal<input type="text" id="artEdGtin" value="${escH(principalGtin)}" placeholder="cualquier formato"></label>
+        <label style="flex:2;min-width:220px;">Foto — pegar URL<input type="text" id="artEdImgUrl" placeholder="https://... (déjalo vacío para no cambiarla)"></label>
+      </div>
+      <div class="art-price-row" style="margin-bottom:10px;align-items:center;">
+        <label>Foto — subir archivo<input type="file" id="artEdImgFile" accept="image/*" style="padding:6px 0"></label>
+        <div id="artEdImgPrev"></div>
+      </div>
+      <div class="art-price-row"><button class="mini-btn mini-btn--wa" style="padding:10px 16px;font-size:.85rem" onclick="saveArticleEdits('${ref}')">💾 Guardar cambios</button></div>
+    </div>` : '',
+  };
+
+  content.innerHTML = `
+    <button class="modal-close" onclick="closeArticleDetail()" aria-label="Cerrar">✕</button>
+    <span class="art-sku-chip">SKU ${p.sku}</span>
+    <div class="art-codes">
+      <div>Código interno Zebra: ${internalCode}</div>
+      <div>Código externo: ${p.ref}</div>
+      <div>GTIN: ${principalGtin || 'No asignado'}</div>
     </div>
+    <div class="art-head">
+      <div class="art-head-img" onclick="openZoom('${ref}')"><img src="${p.img||''}" alt="" onerror="this.src='img/mascota-rinoceronte.svg'"></div>
+      <div class="art-head-body">
+        <div class="art-head-title">${p.title}</div>
+        <div class="art-head-brand">${MARCA_FIJA} · ${p.brand}</div>
+        <div class="art-head-desc">${p.applications || p.cat || ''}</div>
+        <div class="art-stat-row">
+          <div class="art-stat-box"><span>Existencia</span><b>${inv.stock||0}</b></div>
+          ${inv.piso ? `<div class="art-stat-box art-stat-piso"><span>📍 Piso</span><b style="font-size:1.4rem;">${inv.piso}</b></div>` : ''}
+          <div class="art-stat-box"><span>Ubicación actual</span><b style="font-size:.86rem;">${formatLocationLabel(inv.location)}${extraLocs(inv).map(l=>`<br><span class="extra-loc" title="Quitar esta ubicación" onclick="removeExtraLocation('${ref}','${l}')">＋ ${formatLocationLabel(l)} ✕</span>`).join('')}</b></div>
+        </div>
+        <div class="art-actions-row">
+          ${isAdmin ? `<button class="mini-btn mini-btn--wa" onclick="switchArticleTab('editar')">✏️ Editar artículo</button>` : ''}
+          <button class="mini-btn" onclick="etPrintSku('${ref}')">🖨 Imprimir SKU grande</button>
+          <button class="mini-btn" onclick="switchArticleTab('codigos'); setTimeout(()=>{ const el=document.getElementById('artAddGtinInput'); if(el) el.focus(); }, 60)">Agregar otro GTIN</button>
+          <button class="mini-btn mini-btn--del" onclick="deleteArticleFromDetail('${ref}')">Eliminar artículo completo</button>
+        </div>
+      </div>
+    </div>
+
+    ${tabBarHtml}
+    ${panelsHtml[articleDetailTab] || ''}
   `;
   renderZplPreview();
+}
+// (10-dic-2026) Cambia de pestaña en la ficha del artículo (Resumen/Códigos/Zebra/Precio/Conteo/Editar).
+function switchArticleTab(tab){
+  articleDetailTab = tab;
+  linkPickerOpen = false;
+  renderArticleDetail();
+}
+/* ---- Enlazar productos: para kits o piezas que siempre se venden/usan juntas.
+   Al buscar cualquier SKU/GTIN/referencia original de uno, aparecen todos (ver getFilteredProducts).
+   Guardado simétrico (malla completa): cada miembro del grupo conoce a todos los demás. ---- */
+function getLinkedRefs(ref){
+  const inv = peekInv(ref);
+  const arr = Array.isArray(inv.enlaces) ? inv.enlaces : [];
+  return arr.filter(r => r !== ref && PRODUCTS_BY_REF[r]);
+}
+function toggleLinkPicker(){
+  linkPickerOpen = !linkPickerOpen;
+  linkPickerQuery = '';
+  renderArticleDetail();
+  if(linkPickerOpen) setTimeout(()=>{ const el=document.getElementById('linkPickerInput'); if(el) el.focus(); }, 50);
+}
+function onLinkPickerInput(v){
+  linkPickerQuery = v;
+  renderArticleDetail();
+  setTimeout(()=>{ const el=document.getElementById('linkPickerInput'); if(el){ el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 0);
+}
+function linkPickerResultsHtml(ref){
+  const q = linkPickerQuery.trim().toLowerCase();
+  if(!q) return '<div class="link-picker-empty">Escribe un SKU, GTIN o número original para buscar…</div>';
+  const nq = normSku(q);
+  const already = new Set(getLinkedRefs(ref)); already.add(ref);
+  const matches = visibleProducts().filter(pr=>{
+    if(already.has(pr.ref)) return false;
+    const inv2 = peekInv(pr.ref);
+    if(nq.length>=2 && normSku(pr.ref).includes(nq)) return true;
+    if(pr.title.toLowerCase().includes(q) || pr.ref.toLowerCase().includes(q)) return true;
+    if((pr.gtin||'').toLowerCase().includes(q) || (inv2.gtin||'').toLowerCase().includes(q)) return true;
+    if(inv2.altCodes && inv2.altCodes.some(c=>String(c).toLowerCase().includes(q))) return true;
+    if(codeListHit(pr.refsList, q, false)) return true;
+    return false;
+  }).slice(0, 8);
+  if(!matches.length) return '<div class="link-picker-empty">Nada encontrado.</div>';
+  return matches.map(pr=>`<div class="link-picker-item" onclick="addProductLink('${ref}','${pr.ref}')">
+    <img src="${pr.img||''}" alt="" onerror="this.src='img/mascota-rinoceronte.svg'">
+    <div><b>${escH(pr.title)}</b><span>SKU ${escH(pr.ref)}</span></div>
+  </div>`).join('');
+}
+function addProductLink(ref, otherRef){
+  if(!ref || !otherRef || ref === otherRef) return;
+  const group = new Set([ref, otherRef, ...getLinkedRefs(ref), ...getLinkedRefs(otherRef)]);
+  group.forEach(r=>{
+    const row = getInv(r);
+    row.enlaces = [...group].filter(x=>x!==r);
+  });
+  linkPickerOpen = false; linkPickerQuery = '';
+  saveInventory();
+  renderArticleDetail();
+  try{ renderProducts(); }catch(e){}
+  showToast('Productos enlazados.');
+}
+function removeProductLink(ref, otherRef){
+  const row = getInv(ref); row.enlaces = getLinkedRefs(ref).filter(r=>r!==otherRef);
+  const otherRow = getInv(otherRef); otherRow.enlaces = getLinkedRefs(otherRef).filter(r=>r!==ref);
+  saveInventory();
+  renderArticleDetail();
+  try{ renderProducts(); }catch(e){}
+  showToast('Enlace quitado.');
 }
 // Al escribir en la casilla "Dólares", calcula el equivalente en pesos con la tasa del día
 // y lo coloca en el campo "Precio final" (no se guarda hasta apretar "Guardar").
