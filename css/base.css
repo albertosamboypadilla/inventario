@@ -738,3 +738,34 @@ body{overflow-x:hidden;}
   .quote-line{grid-template-columns:26px 1fr 44px 60px 60px;font-size:.65rem;gap:4px;}
   .inv-stats-grid{grid-template-columns:1fr;}
 }
+/* (10-dic-2026) Boton "Buscar por chasis (3D)" un poco mas grande que los demas et-btn */
+.et-btn.et-btn--chasis3d{height:54px;padding:0 26px;font-size:15.5px;font-weight:700;gap:10px;}
+.et-btn.et-btn--chasis3d svg{width:20px;height:20px;}
+@media (max-width:560px){
+  .et-btn.et-btn--chasis3d{height:48px;padding:0 20px;font-size:14.5px;}
+}
+/* (10-dic-2026) Insignia animada "camion ensamblandose" junto al boton de chasis 3D */
+.et-chasis-cta{display:flex;flex-direction:column;align-items:flex-end;gap:10px;}
+.et-chasis-badge{width:230px;max-width:46vw;height:auto;display:block;overflow:visible;}
+@keyframes et-cb-drop{
+  0%{transform:translateY(-34px) rotate(-6deg);opacity:0;}
+  26%{opacity:1;}
+  50%{transform:translateY(3px) rotate(0deg);}
+  62%{transform:translateY(-5px);}
+  74%{transform:translateY(0);}
+  100%{transform:translateY(0);opacity:1;}
+}
+@keyframes et-cb-shadow{
+  0%,24%{opacity:0;transform:scaleX(.7);}
+  50%{opacity:.55;transform:scaleX(1);}
+  62%{opacity:.3;transform:scaleX(.85);}
+  100%{opacity:.5;transform:scaleX(1);}
+}
+.et-cb-part{animation:et-cb-drop 3.4s cubic-bezier(.32,0,.2,1.45) infinite;}
+.et-cb-shadow{animation:et-cb-shadow 3.4s ease-in-out infinite;transform-origin:390px 225px;}
+@media (max-width:860px){
+  .et-chasis-badge{display:none;}
+}
+@media (prefers-reduced-motion:reduce){
+  .et-cb-part,.et-cb-shadow{animation:none;opacity:1;transform:none;}
+}
