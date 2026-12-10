@@ -198,7 +198,7 @@ button{font-family:inherit;}
 .catalog-heading h2 span{color:#dbe7ff;}
 .catalog-heading>p{color:#a2aec2;max-width:480px;margin:14px 0 0;font-size:.85rem;line-height:1.7;}
 .catalog-toolbar{display:flex;gap:12px;margin-bottom:18px;}
-.catalog-search{flex:1;display:flex;align-items:center;gap:10px;padding:0 14px;background:rgba(0,207,133,.14);border:1px solid rgba(0,207,133,.55);border-radius:5px;}
+.catalog-search{flex:1;display:flex;align-items:center;gap:10px;padding:0 14px;background:rgba(0,207,133,.34);border:1.5px solid rgba(0,207,133,.75);border-radius:5px;}
 .catalog-search svg{color:#8ee9c3;flex:0 0 auto;}
 .catalog-search input{flex:1;padding:13px 0;background:none;border:0;outline:0;color:#eff4fb;font-size:.82rem;font-family:var(--display);}
 .catalog-search input::placeholder{color:#bfe9d6;opacity:.85;}
