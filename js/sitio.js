@@ -490,7 +490,9 @@ window.EPC = EPC;
   EPC.abrir = async vin => { const v = leerVIN(String(vin || '')), ch = (v && (v.vin || v.chasis)) || '';
     // EuroMulti no tiene clave propia: solo se abre con la sesión de la página, que se manda como pase (#t=…, no viaja al servidor en la dirección)
     let t = ''; try { const sv = typeof srvSettings === 'function' ? srvSettings() : null; if (typeof currentUser !== 'undefined' && currentUser && sv && sv.token) t = sv.token; } catch (e) {}
-    if (!t) { try { if (typeof showToast === 'function') showToast(tr2('Inicia sesión para abrir EuroMulti.', 'Sign in to open EuroMulti.')); if (typeof openLogin === 'function') openLogin(); } catch (e) {} return; }
+    // (11-dic-2026) Sin sesión no se manda directo al login: primero se explica qué es EuroMulti y
+    // que se habilita a los clientes con compras mensuales establecidas.
+    if (!t) { try { abrirEuroMultiGate(); } catch (e) { try { if (typeof openLogin === 'function') openLogin(); } catch (_) {} } return; }
     const resto = (ch ? '?ch=' + encodeURIComponent(ch) : '') + '#t=' + encodeURIComponent(t);
     // la pestaña se abre ya (si no, el navegador la bloquea por esperar); luego se manda al EuroMulti que conteste
     // pantalla de carga EuroMulti (la misma que sigue dentro de EuroMulti hasta que estén todas las piezas)
@@ -839,3 +841,26 @@ function arrancar() {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('/sw-pagina.js').catch(() => {});
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arrancar); else arrancar();
+
+/* ===== EuroMulti: aviso de acceso (11-dic-2026) =====
+   Quien entra sin sesión y toca "Buscar por chasis (3D)" ve qué es EuroMulti y cómo se consigue
+   (compras mensuales establecidas), en vez del mensajito gris de antes. */
+function abrirEuroMultiGate() {
+  const o = document.getElementById('euromultiGate');
+  if (!o) { if (typeof openLogin === 'function') openLogin(); return; }
+  o.classList.add('is-open');
+  document.body.style.overflow = 'hidden';
+  const c = o.querySelector('.em-gate-close'); if (c) setTimeout(() => { try { c.focus(); } catch (e) {} }, 40);
+}
+function cerrarEuroMultiGate() {
+  const o = document.getElementById('euromultiGate');
+  if (o) o.classList.remove('is-open');
+  document.body.style.overflow = '';
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const o = document.getElementById('euromultiGate');
+  if (o && o.classList.contains('is-open')) cerrarEuroMultiGate();
+});
+window.abrirEuroMultiGate = abrirEuroMultiGate;
+window.cerrarEuroMultiGate = cerrarEuroMultiGate;

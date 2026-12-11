@@ -1,12 +1,12 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet"><meta name="theme-color" content="#07080b"><meta name="description" content="Eurotruck: repuestos genuinos y OEM para Scania, Volvo, Mercedes-Benz, MAN, Iveco y DAF. Busca por chasis en 3D, número original o código. Servicio a domicilio 24h en República Dominicana.">
 <link rel="icon" href="/img/icono.svg" type="image/svg+xml">
-<script>window.ET_BUILD='20261211092500';(function(){var d=document.documentElement;setTimeout(function(){d.classList.add('et-ready')},7000);
+<script>window.ET_BUILD='20261211114000';(function(){var d=document.documentElement;setTimeout(function(){d.classList.add('et-ready')},7000);
 try{if(navigator.onLine)fetch('/version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.build&&j.build!==window.ET_BUILD&&!sessionStorage.getItem('et_v_'+j.build)){sessionStorage.setItem('et_v_'+j.build,'1');location.reload();}}).catch(function(){});}catch(e){}})();</script>
 <style>.inv-input-error{outline:2px solid #ef4444!important;background:rgba(239,68,68,.08)!important}</style>
 </head><body>
 <title>Eurotruck | Repuestos / Servicios</title>
 <script src="/js/vendor/jspdf.umd.min.js?v=20261111140500"></script>
-<link rel="stylesheet" href="/css/base.css?v=20261211092500">
+<link rel="stylesheet" href="/css/base.css?v=20261211114000">
 <link rel="stylesheet" href="/css/eurotruck.css?v=20261111140500">
 <link rel="stylesheet" href="/css/taller.css?v=20261111140500">
 <link rel="stylesheet" href="/css/moderno.css?v=20261111140500">
@@ -310,6 +310,33 @@ try{if(navigator.onLine)fetch('/version.json?t='+Date.now(),{cache:'no-store'}).
   </div>
 </div>
 
+
+<!-- EuroMulti: aviso para quien toca "Buscar por chasis (3D)" sin haber entrado (11-dic-2026) -->
+<div class="overlay" id="euromultiGate" onclick="if(event.target===this) cerrarEuroMultiGate()">
+  <div class="em-gate" role="dialog" aria-modal="true" aria-labelledby="emGateTitle">
+    <span class="em-gate-glow"></span>
+    <div class="em-gate-in">
+      <button type="button" class="em-gate-close" onclick="cerrarEuroMultiGate()" aria-label="Cerrar">✕</button>
+      <span class="em-gate-k"><i></i><span data-en="EuroMulti · Client access">EuroMulti · Acceso de clientes</span></span>
+      <h3 id="emGateTitle"><span data-en="EuroMulti">EuroMulti</span><br><span data-en="the truck, part by part" style="color:#fff">el camión, pieza por pieza</span></h3>
+      <p class="em-gate-p" data-en="Type the chassis and the truck opens up on screen: you go into the system you need, you see each part with its original number, and right there whether we have it and what it costs.">Pones el chasis y el camión se te abre en pantalla: entras al sistema que buscas, ves cada pieza con su número original y, ahí mismo, si la tenemos y en cuánto.</p>
+      <div class="em-gate-card">
+        <h4 data-en="How you get it">Cómo se consigue</h4>
+        <p data-en="EuroMulti is enabled for clients who set up monthly purchases with Eurotruck. Talk to an advisor and we set your account up.">EuroMulti se habilita a los clientes que establecen compras mensuales con Eurotruck. Habla con un asesor y te dejamos la cuenta lista.</p>
+      </div>
+      <ul class="em-gate-list">
+        <li data-en="Full breakdown by chassis or VIN">Despiece completo por chasis o VIN</li>
+        <li data-en="Original number for every part">Número original de cada pieza</li>
+        <li data-en="Stock and price at that moment">Existencia y precio al momento</li>
+      </ul>
+      <div class="em-gate-acc">
+        <a class="em-gate-btn em-gate-btn--wa" href="https://wa.me/18098930258" target="_blank" rel="noopener" data-en="Talk to an advisor">Hablar con un asesor</a>
+        <button type="button" class="em-gate-btn em-gate-btn--ghost" onclick="cerrarEuroMultiGate(); if(typeof openLogin==='function') openLogin();" data-en="I'm already a client · Sign in">Ya soy cliente · Iniciar sesión</button>
+      </div>
+      <p class="em-gate-foot" data-en="Eurotruck · Parts and preventive maintenance for European trucks">Eurotruck · Repuestos y mantenimiento preventivo para camiones europeos</p>
+    </div>
+  </div>
+</div>
 
 <!-- Product detail modal -->
 <div class="overlay" id="productOverlay" onclick="if(event.target===this) closeProductModal()">
@@ -619,11 +646,11 @@ try{if(navigator.onLine)fetch('/version.json?t='+Date.now(),{cache:'no-store'}).
 <script src="/js/config.js?v=20261111140500"></script>
 
 <script src="/js/datos/catalogo.js?v=20261207141700"></script>
-<script src="/js/app.js?v=20261211092500"></script>
+<script src="/js/app.js?v=20261211114000"></script>
 
 <!-- TEMA FORJA 3D (solo diseño) -->
 
 
 <script type="importmap">{"imports": {"three": "/js/vendor/three/three.module.min.js?v=20261111140500", "/js/piezas3d.js": "/js/piezas3d.js?v=20261111140500", "/js/vendor/three/RoomEnvironment.js": "/js/vendor/three/RoomEnvironment.js?v=20261111140500", "/js/vendor/three/OrbitControls.js": "/js/vendor/three/OrbitControls.js?v=20261111140500"}}</script>
-<script type="module" src="/js/sitio.js?v=20261208153000"></script>
+<script type="module" src="/js/sitio.js?v=20261211114000"></script>
 </body></html>
