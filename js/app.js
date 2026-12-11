@@ -1704,13 +1704,16 @@ function getFilteredProducts(){
     const exactos = visibleProducts().filter(p=>{
       if(activeBrand!=='Todas' && p.brand!==activeBrand) return false;
       if(normSku(p.ref) === _nq) return true;
-      // (09-dic-2026) NO se incluye aquí el código interno Zebra (internalCodes): es un
-      // correlativo que la web asigna solo para imprimir la etiqueta, sin ninguna relación
-      // real con el artículo. Antes, si coincidía por casualidad con el SKU de OTRO artículo,
-      // salían los dos juntos aunque no tuvieran nada en común (ni GTIN, ni OE, ni marca) —
-      // caso real: SKU "30347" (Tapa guardapolvo) vs código Zebra "30347" de un "Brazo
-      // transversal" sin ninguna relación. El código Zebra sigue funcionando para escanear
-      // en el conteo (matchByCode), donde si tiene sentido resolverlo así.
+      // (11-dic-2026) Alberto pidió que escanear/escribir el código Zebra en este buscador
+      // encuentre la pieza de una vez, igual que ya pasaba al escanear en Entrada/Venta rápida
+      // (matchByCode). Se vuelve a incluir el código interno Zebra (internalCodes) aquí.
+      // Ojo: sigue existiendo el riesgo documentado el 9-dic — el código Zebra es un
+      // correlativo de etiqueta sin relación real con el artículo, y por pura casualidad
+      // puede coincidir con el SKU de OTRO artículo (caso real: SKU "30347" = Tapa
+      // guardapolvo, vs código Zebra "30347" de un Brazo transversal sin relación). Si eso
+      // pasa, el orden de abajo pone primero el que coincide por SKU real; el que solo
+      // coincide por Zebra sale después, nunca se esconde del todo.
+      if(internalCodes[p.ref] && internalCodes[p.ref].toLowerCase() === q) return true;
       const inv = peekInv(p.ref);
       return (p.gtin||'').toLowerCase() === q || (inv.gtin||'').toLowerCase() === q || (inv.altCodes||[]).some(c=>String(c).toLowerCase() === q);
     });
