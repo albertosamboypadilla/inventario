@@ -4126,6 +4126,71 @@ function submitNewArticle(){
   showToast('Artículo agregado: '+title);
 }
 
+/* ================= CARGA DE UN LOTE DE ARTÍCULOS (12-dic-2026) =================
+   Hasta ahora los artículos se creaban uno por uno. Esto permite cargar un catálogo
+   entero de un proveedor desde un archivo .json. Pensado para el catálogo SORL, pero
+   sirve para cualquier otro con el mismo formato:
+     [{ "sku":"RL3516RA01", "nombre":"Válvula de escape rápido", "marcas":"Volvo, DAF",
+        "originales":["KN32011","Volvo:20754416"], "aplicacion":"...", "imagen_b64":"data:image/jpeg;base64,..." }]
+   Lo que NO hace a propósito: no toca existencias, ni conteo, ni ubicaciones, ni precios.
+   Los artículos entran en cero y con su ubicación sin asignar. Si un SKU ya existe, se
+   salta — nunca pisa un artículo que ya esté en el inventario. */
+function cargarLoteArticulos(input){
+  const f = input && input.files && input.files[0];
+  input.value = '';
+  if(!f) return;
+  if(!currentUser || currentUser.role !== 'admin'){ showToast('Solo un administrador puede cargar un lote.'); return; }
+  const lector = new FileReader();
+  lector.onload = () => {
+    let lista;
+    try { lista = JSON.parse(lector.result); }
+    catch(e){ showToast('Ese archivo no se pudo leer como JSON.'); return; }
+    if(!Array.isArray(lista) || !lista.length){ showToast('El archivo no trae una lista de artículos.'); return; }
+
+    const nuevos = [], repetidos = [], malos = [];
+    for(const a of lista){
+      const ref = String((a && a.sku) || '').trim();
+      if(!ref || !a.nombre){ malos.push(ref || '(sin SKU)'); continue; }
+      if(PRODUCTS_BY_REF[ref] || (inventoryState[ref] && inventoryState[ref].product)){ repetidos.push(ref); continue; }
+      nuevos.push(a);
+    }
+    const resumen = `Se van a agregar ${nuevos.length} artículo(s) nuevo(s).` +
+      (repetidos.length ? `\n\nSe saltan ${repetidos.length} que ya existen (ej. ${repetidos.slice(0,3).join(', ')}).` : '') +
+      (malos.length ? `\n\nSe descartan ${malos.length} sin SKU o sin nombre.` : '') +
+      `\n\nEntran en cero, sin ubicación y sin precio — no se toca nada del inventario que ya tienes.\n\n¿Seguimos?`;
+    if(!nuevos.length){ alert(resumen.replace('¿Seguimos?','')); return; }
+    if(!confirm(resumen)) return;
+
+    let hechos = 0;
+    for(const a of nuevos){
+      const ref = String(a.sku).trim();
+      const oeRefs = (Array.isArray(a.originales) ? a.originales : []).map(x=>String(x).trim()).filter(Boolean);
+      const title = String(a.nombre).trim();
+      const brand = String(a.marcas || '').trim() || 'SORL';
+      const cat = String(a.categoria || 'Repuesto').trim();
+      const applications = String(a.aplicacion || '').trim();
+      const img = String(a.imagen_b64 || '');
+      const p = {ref, sku:ref, title, brand, cat, pack:'1 PCS', gtin:'', url:'', refsList:oeRefs.slice(),
+                 _baseRefs:[], marca:MARCA_FIJA, img, applications, sourceUrl:PORTAL_URL, _custom:true};
+      products.push(p); PRODUCTS_BY_REF[ref] = p;
+      const inv = getInv(ref);
+      inv.product = {title, brand, cat, applications, gtin:'', refs:oeRefs, img,
+                     creado:new Date().toISOString(), por: currentUser ? currentUser.username : '', lote: String(a.lote || 'SORL')};
+      inv.oeRefs = oeRefs;
+      hechos++;
+    }
+    _codeIndex = null;
+    invalidarEquivalentes();
+    saveInventory();
+    saveMeta();
+    renderProducts();
+    if(typeof renderCatalogCards === 'function') renderCatalogCards();
+    if(typeof renderInventoryStats === 'function') renderInventoryStats();
+    showToast(`Listo: ${hechos} artículo(s) agregado(s).`);
+  };
+  lector.readAsText(f);
+}
+
 /* ================= FICHA DE ARTÍCULO (detalle al tocar un artículo) ================= */
 let articleDetailRef = null;
 let linkPickerOpen = false;         // (10-dic-2026) si está abierto el buscador para enlazar productos
