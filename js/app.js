@@ -4189,7 +4189,8 @@ function renderArticleDetail(){
     {id:'zebra',   label:'Zebra'},
   ];
   if(isAdmin) secciones.push({id:'editar', label:'Editar'});
-  const tabBarHtml = `<div class="art-tabs">${secciones.map(t=>`<button class="art-tab-btn" onclick="irASeccionArticulo('${t.id}')">${t.label}</button>`).join('')}</div>`;
+  // La barra de accesos solo se usa si sitio.js no está (él arma la suya). No se pinta aquí para
+  // no dejar un elemento suelto que fxInterna tenga que limpiar.
 
   const linkedChipsHtml = linkedRefs.length ? `<div class="linked-list">${linkedRefs.map(r=>{
     const lp = PRODUCTS_BY_REF[r];
@@ -4343,19 +4344,21 @@ function renderArticleDetail(){
       </div>
     </div>
 
-    ${tabBarHtml}
-    ${secciones.map(s=>`<div class="art-bloque" id="artSec-${s.id}">${panelsHtml[s.id] || ''}</div>`).join('')}
+    ${secciones.map(s=>panelsHtml[s.id] || '').join('')}
   `;
   renderZplPreview();
 }
-// (12-dic-2026) Ya no hay pestañas: los botones de arriba solo bajan hasta su parte de la ficha.
+// (12-dic-2026) Ya no hay pestañas: esto solo baja hasta la sección que se pida.
+// OJO: las secciones (.art-section) tienen que quedar como HIJAS DIRECTAS de
+// #articleDetailContent. sitio.js (fxInterna) las busca con ':scope > .art-section' para
+// rearmar la ficha; si se envuelven en otro div, no las encuentra y la ficha sale vacía.
 function irASeccionArticulo(id){
-  const el = document.getElementById('artSec-' + id);
-  if(!el) return;
-  el.scrollIntoView({behavior:'smooth', block:'start'});
-  el.classList.remove('art-bloque--resaltado');
-  void el.offsetWidth;                       // reinicia la animación si se toca dos veces seguidas
-  el.classList.add('art-bloque--resaltado');
+  if(typeof window.fxVer === 'function'){ window.fxVer(id); return; }   // ficha nueva (sitio.js)
+  const claves = {codigos:'Códigos de barras', precio:'Costo', conteo:'Conteo', zebra:'Zebra', editar:'Editar'};
+  const k = claves[id] || '';
+  const sec = [...document.querySelectorAll('#articleDetailContent .art-section')]
+    .find(s=>(s.textContent||'').includes(k));
+  if(sec) sec.scrollIntoView({behavior:'smooth', block:'start'});
 }
 // (12-dic-2026) Ya no hay pestañas en la ficha (está todo en una sola pantalla). Se deja esta
 // función por si algo viejo todavía la llama: en vez de cambiar de pestaña, baja a esa sección.

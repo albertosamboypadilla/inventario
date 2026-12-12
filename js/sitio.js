@@ -490,9 +490,7 @@ window.EPC = EPC;
   EPC.abrir = async vin => { const v = leerVIN(String(vin || '')), ch = (v && (v.vin || v.chasis)) || '';
     // EuroMulti no tiene clave propia: solo se abre con la sesión de la página, que se manda como pase (#t=…, no viaja al servidor en la dirección)
     let t = ''; try { const sv = typeof srvSettings === 'function' ? srvSettings() : null; if (typeof currentUser !== 'undefined' && currentUser && sv && sv.token) t = sv.token; } catch (e) {}
-    // (11-dic-2026) Sin sesión no se manda directo al login: primero se explica qué es EuroMulti y
-    // que se habilita a los clientes con compras mensuales establecidas.
-    if (!t) { try { abrirEuroMultiGate(); } catch (e) { try { if (typeof openLogin === 'function') openLogin(); } catch (_) {} } return; }
+    if (!t) { try { if (typeof showToast === 'function') showToast(tr2('Inicia sesión para abrir EuroMulti.', 'Sign in to open EuroMulti.')); if (typeof openLogin === 'function') openLogin(); } catch (e) {} return; }
     const resto = (ch ? '?ch=' + encodeURIComponent(ch) : '') + '#t=' + encodeURIComponent(t);
     // la pestaña se abre ya (si no, el navegador la bloquea por esperar); luego se manda al EuroMulti que conteste
     // pantalla de carga EuroMulti (la misma que sigue dentro de EuroMulti hasta que estén todas las piezas)
@@ -779,24 +777,46 @@ function fxPublica(ref) {
   document.getElementById('productOverlay').classList.add('is-open');
 }
 let fxTab = 'resumen';
-function fxInterna() { // reorganiza la ficha interna en pestañas, conservando todos sus campos y botones
+function fxInterna() { // arma la ficha interna en una sola pantalla, conservando todos sus campos y botones
   const box = document.getElementById('articleDetailContent'); const ref = typeof articleDetailRef !== 'undefined' ? articleDetailRef : null;
   if (!box || !ref || !PRODUCTS_BY_REF[ref]) return; const p = PRODUCTS_BY_REF[ref], inv = getInv(ref);
   box.classList.add('fx-box', 'fx-int');
   const secs = [...box.querySelectorAll(':scope > .art-section')]; const de = k => secs.filter(x => { const h = (x.querySelector('.art-section-kicker') || {}).textContent || '', t = (x.querySelector('h4') || {}).textContent || ''; return (h + ' ' + t).includes(k); });
-  const grupos = { codigos: [...de('Códigos de barras'), ...de('Referencia o artículo')], zebra: de('Zebra'), precio: de('Costo'), conteo: de('Conteo'), editar: de('Editar') };
+  /* (12-dic-2026) Alberto la pidió en UNA SOLA PANTALLA, sin pestañas, "para mayor facilidad de
+     poner cualquier cosa": antes, para meter un GTIN, una referencia, el precio o el conteo había
+     que ir brincando de pestaña en pestaña. Ahora va todo uno debajo del otro, en orden de lo que
+     más se usa, y los botones de arriba solo bajan hasta su parte.
+     De paso se arregla un detalle viejo: "Productos enlazados" no caía en ningún grupo, así que
+     quedaba suelto al final de la ficha, fuera de las pestañas. Ahora tiene su lugar. */
+  const grupos = [
+    ['codigos',   [...de('Códigos de barras'), ...de('Referencia o artículo')], tr2('Códigos y referencias', 'Codes & refs')],
+    ['enlazados', de('Se vende/usa'),                                           tr2('Enlazados', 'Linked')],
+    ['precio',    de('Costo'),                                                  tr2('Precio', 'Price')],
+    ['conteo',    de('Conteo'),                                                 tr2('Conteo', 'Count')],
+    ['zebra',     de('Zebra'),                                                  'Zebra'],
+    ['editar',    de('Editar'),                                                 tr2('Editar', 'Edit')],
+  ];
+  const puestas = grupos.reduce((a, g) => a.concat(g[1]), []);
+  const sueltas = secs.filter(s => !puestas.includes(s));   // si algún día aparece una sección nueva, no se pierde
   const acts = box.querySelector('.art-actions-row'); const viejo = [...box.children];
-  const tabs = [['resumen', tr2('Resumen', 'Overview')], ['codigos', tr2('Códigos y referencias', 'Codes & refs')], ['zebra', 'Zebra'], ['precio', tr2('Precio', 'Price')], ['conteo', tr2('Conteo', 'Count')], ['editar', tr2('Editar', 'Edit')]].filter(t => t[0] === 'resumen' || (grupos[t[0]] || []).length);
-  if (!tabs.some(t => t[0] === fxTab)) fxTab = 'resumen';
-  const wrap = document.createElement('div'); wrap.className = 'fx-wrap';
-  wrap.innerHTML = `<button class="fx-x" onclick="closeArticleDetail()" aria-label="Cerrar">✕</button>${fxMarca()}<div class="fx-tabs" role="tablist">${tabs.map(t => `<button type="button" data-fxtab="${t[0]}" class="${t[0] === fxTab ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
-    <div class="fx-pane" data-pane="resumen">${fxCabeza(p, inv, true)}${fxRefs(p, inv)}<div class="fx-pie fx-pie-int"></div></div>`;
-  for (const k of Object.keys(grupos)) { if (!grupos[k].length) continue; const d = document.createElement('div'); d.className = 'fx-pane'; d.dataset.pane = k; grupos[k].forEach(x => d.appendChild(x)); wrap.appendChild(d); }
+  const atajos = grupos.filter(g => g[1].length);
+  const wrap = document.createElement('div'); wrap.className = 'fx-wrap fx-wrap--todo';
+  wrap.innerHTML = `<button class="fx-x" onclick="closeArticleDetail()" aria-label="Cerrar">✕</button>${fxMarca()}<div class="fx-tabs fx-tabs--atajos" role="group">${atajos.map(g => `<button type="button" data-fxtab="${g[0]}">${g[2]}</button>`).join('')}</div>
+    <div class="fx-pane" data-pane="todo">${fxCabeza(p, inv, true)}${fxRefs(p, inv)}<div class="fx-pie fx-pie-int"></div></div>`;
+  const pane = wrap.querySelector('.fx-pane');
+  grupos.forEach(g => g[1].forEach(x => { x.dataset.fxsec = g[0]; pane.appendChild(x); }));
+  sueltas.forEach(x => pane.appendChild(x));
   viejo.forEach(n => { if (!secs.includes(n)) n.remove(); });
   box.prepend(wrap);
-  if (acts) { const pie = wrap.querySelector('.fx-pie-int'); [...acts.children].forEach(b => { if (/Editar/.test(b.textContent)) return; b.className = /Eliminar/.test(b.textContent) ? 'fx-btn fx-btn-del' : 'fx-btn fx-btn-w'; if (/GTIN/.test(b.textContent)) { b.onclick = () => { fxVer('codigos'); setTimeout(() => { const i = document.getElementById('artAddGtinInput'); if (i) i.focus(); }, 50); }; b.removeAttribute('onclick'); } pie.appendChild(b); }); }
-  const ver = k => { fxTab = k; wrap.querySelectorAll('.fx-tabs button').forEach(b => b.classList.toggle('on', b.dataset.fxtab === k)); wrap.querySelectorAll('.fx-pane').forEach(x => x.hidden = x.dataset.pane !== k); };
-  window.fxVer = ver; wrap.addEventListener('click', e => { const b = e.target.closest('[data-fxtab]'); if (b) ver(b.dataset.fxtab); }); ver(fxTab);
+  if (acts) { const pie = wrap.querySelector('.fx-pie-int'); [...acts.children].forEach(b => { if (/Editar/.test(b.textContent)) return; b.className = /Eliminar/.test(b.textContent) ? 'fx-btn fx-btn-del' : 'fx-btn fx-btn-w'; if (/GTIN/.test(b.textContent)) { b.onclick = () => { fxVer('codigos'); setTimeout(() => { const i = document.getElementById('artAddGtinInput'); if (i) i.focus({ preventScroll: true }); }, 350); }; b.removeAttribute('onclick'); } pie.appendChild(b); }); }
+  // Ya no cambia de pestaña: baja hasta la sección y la resalta un momento
+  const ver = k => {
+    const el = pane.querySelector(`[data-fxsec="${k}"]`); if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.classList.remove('fx-resalta'); void el.offsetWidth; el.classList.add('fx-resalta');
+  };
+  window.fxVer = ver;
+  wrap.addEventListener('click', e => { const b = e.target.closest('[data-fxtab]'); if (b) ver(b.dataset.fxtab); });
 }
 // "Agregar otro GTIN" → abre la pestaña Códigos y referencias y pone el cursor en la casilla (funciona aunque la ficha se vuelva a pintar)
 document.addEventListener('click', e => {
@@ -818,7 +838,7 @@ document.addEventListener('click', e => {
 function fxIniciar() {
   if (typeof openProductModal === 'function') window.openProductModal = fxPublica;
   const r = window.renderArticleDetail; if (typeof r === 'function') window.renderArticleDetail = function () { r.apply(this, arguments); try { fxInterna(); } catch (e) { console.error('ficha', e); } };
-  const o = window.openArticleDetail; if (typeof o === 'function') window.openArticleDetail = function () { fxTab = 'resumen'; return o.apply(this, arguments); };
+  const o = window.openArticleDetail; if (typeof o === 'function') window.openArticleDetail = function () { return o.apply(this, arguments); };
 }
 
 function pro() {
@@ -841,26 +861,3 @@ function arrancar() {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('/sw-pagina.js').catch(() => {});
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arrancar); else arrancar();
-
-/* ===== EuroMulti: aviso de acceso (11-dic-2026) =====
-   Quien entra sin sesión y toca "Buscar por chasis (3D)" ve qué es EuroMulti y cómo se consigue
-   (compras mensuales establecidas), en vez del mensajito gris de antes. */
-function abrirEuroMultiGate() {
-  const o = document.getElementById('euromultiGate');
-  if (!o) { if (typeof openLogin === 'function') openLogin(); return; }
-  o.classList.add('is-open');
-  document.body.style.overflow = 'hidden';
-  const c = o.querySelector('.em-gate-close'); if (c) setTimeout(() => { try { c.focus(); } catch (e) {} }, 40);
-}
-function cerrarEuroMultiGate() {
-  const o = document.getElementById('euromultiGate');
-  if (o) o.classList.remove('is-open');
-  document.body.style.overflow = '';
-}
-document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
-  const o = document.getElementById('euromultiGate');
-  if (o && o.classList.contains('is-open')) cerrarEuroMultiGate();
-});
-window.abrirEuroMultiGate = abrirEuroMultiGate;
-window.cerrarEuroMultiGate = cerrarEuroMultiGate;

@@ -435,3 +435,19 @@ html.pro .fx-marca b { font: 800 14px var(--p-f); letter-spacing: .06em; color: 
 html.pro .fx-marca small { font: 600 10px var(--p-f); letter-spacing: .2em; color: var(--fx-m); margin-left: 2px; }
 html.pro .fx-int .fx-marca { margin-bottom: 14px; }
 @media (max-width: 760px) { html.pro .fx-marca small { display: none; } html.pro .fx-tabs { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); } }
+
+/* ===== Ficha en una sola pantalla (12-dic-2026) =====
+   Se quitaron las pestañas: ahora todo va uno debajo del otro. Los botones de arriba ya no son
+   pestañas, son atajos que bajan hasta su parte, así que ninguno se queda "encendido". */
+html.pro .fx-tabs--atajos { position: sticky; top: 0; z-index: 6; backdrop-filter: blur(8px); }
+html.pro .fx-tabs--atajos button:hover { background: rgba(255, 90, 0, .16); color: var(--fx-w); }
+html.pro .fx-wrap--todo .art-section { scroll-margin-top: 70px; }
+html.pro .fx-wrap--todo .art-section.fx-resalta { animation: fxResalta 1.6s ease-out; }
+@keyframes fxResalta {
+  0% { border-color: var(--fx-o); box-shadow: 0 0 0 3px rgba(255, 90, 0, .18); }
+  100% { border-color: rgba(91, 132, 204, .22); box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.pro .fx-wrap--todo .art-section.fx-resalta { animation: none; }
+  html.pro .fx-pane { animation: none; }
+}
