@@ -856,3 +856,17 @@ body{overflow-x:hidden;}
 @media (prefers-reduced-motion:reduce){
   .em-gate-btn:hover{transform:none;}
 }
+
+/* ===== Equivalentes por número original (12-dic-2026) =====
+   Tarjetas que salieron en la búsqueda por compartir el número original con lo que se buscó.
+   Se marcan para que no se confundan con el artículo que se pidió. */
+.equiv-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;
+  font:700 .58rem var(--technical);letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;
+  color:#9fd8ff;background:rgba(45,150,255,.15);border:1px solid rgba(110,190,255,.42);}
+.product-card--equiv{border-color:rgba(110,190,255,.34);}
+.product-card--equiv .product-visual{background:linear-gradient(170deg,rgba(45,150,255,.09),transparent 60%);}
+
+/* (12-dic-2026) "Ver original" en la ficha es un enlace, no un botón: que se vea igual que los
+   demás mini-btn de esa fila (sin subrayado y con el texto centrado). */
+a.mini-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;text-decoration:none;line-height:1.35;}
+a.mini-btn:hover{background:rgba(45,118,255,.28);}

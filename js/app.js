@@ -1360,7 +1360,7 @@ function restoreCustomProducts(){
   for(const ref of Object.keys(inventoryState)){
     const row = inventoryState[ref];
     if(row && row.edit && PRODUCTS_BY_REF[ref]) applyArticleEdit(PRODUCTS_BY_REF[ref], row.edit);
-    if(row && Array.isArray(row.oeRefs) && PRODUCTS_BY_REF[ref]){ const pp = PRODUCTS_BY_REF[ref]; if(!pp._baseRefs) pp._baseRefs = (pp.refsList||[]).filter(r=>!row.oeRefs.includes(r)); pp.refsList = Array.from(new Set(pp._baseRefs.concat(row.oeRefs))); }
+    if(row && Array.isArray(row.oeRefs) && PRODUCTS_BY_REF[ref]){ const pp = PRODUCTS_BY_REF[ref]; if(!pp._baseRefs) pp._baseRefs = (pp.refsList||[]).filter(r=>!row.oeRefs.includes(r)); pp.refsList = Array.from(new Set(pp._baseRefs.concat(row.oeRefs))); invalidarEquivalentes(); }
     if(!row || !row.product) continue;
     const pr = row.product;
     let p = PRODUCTS_BY_REF[ref];
@@ -1695,9 +1695,70 @@ function expandWithLinkedRefs(list){
   });
   return extra.length ? list.concat(extra) : list;
 }
+/* (12-dic-2026) EQUIVALENTES POR NÚMERO ORIGINAL
+   Pedido de Alberto: "si hay varios productos que son iguales por código original, que al poner
+   cualquier SKU salgan uno al lado del otro, para saber de cuál hay — por si el que puse no tiene".
+   Se agrupan por el número original (refsList) quitándole la marca de delante, pero respetando la
+   regla del 01-dic-2026: DAF:1408090 y Scania:1408090 son piezas DIFERENTES aunque el número sea el
+   mismo, así que ésas NO se juntan. Un número sin marca sí puede emparejar con cualquiera, igual
+   que hace brandClash en el resto del buscador.
+   Ojo: esto es automático y por número original. Es distinto de "Productos enlazados" (el Conector),
+   que es a mano y sirve para piezas que se venden juntas aunque no compartan número. */
+let _equivIndex = null;
+function invalidarEquivalentes(){ _equivIndex = null; }
+function equivIndex(){
+  if(_equivIndex) return _equivIndex;
+  const idx = new Map();                  // número original (sin marca, normalizado) -> [{ref, orig}]
+  products.forEach(p=>{
+    (p.refsList||[]).forEach(r=>{
+      const code = normCode(stripBrand(r));
+      if(code.length < 4) return;         // números muy cortos agruparían cualquier cosa
+      let arr = idx.get(code); if(!arr){ arr = []; idx.set(code, arr); }
+      arr.push({ref:p.ref, orig:String(r)});
+    });
+  });
+  _equivIndex = idx; return idx;
+}
+// Otros artículos que comparten algún número original con éste
+function equivalentesDe(ref){
+  const p = PRODUCTS_BY_REF[ref]; if(!p) return [];
+  const idx = equivIndex(), out = [], vistos = new Set([ref]);
+  (p.refsList||[]).forEach(r=>{
+    const code = normCode(stripBrand(r));
+    if(code.length < 4) return;
+    (idx.get(code) || []).forEach(o=>{
+      if(vistos.has(o.ref) || isDeleted(o.ref)) return;
+      if(brandClash(r, o.orig)) return;   // mismo número pero de otra marca: no es la misma pieza
+      const op = PRODUCTS_BY_REF[o.ref]; if(!op) return;
+      if(activeBrand!=='Todas' && op.brand!==activeBrand) return;
+      vistos.add(o.ref); out.push(op);
+    });
+  });
+  return out;
+}
+// Refs que en ESTA búsqueda salieron por ser equivalentes (para marcarlas en la tarjeta)
+let _equivMarcados = new Set();
+function conEquivalentes(lista){
+  if(!lista.length) return lista;
+  const have = new Set(lista.map(p=>p.ref)), extra = [];
+  lista.forEach(p=>{
+    equivalentesDe(p.ref).forEach(eq=>{
+      if(have.has(eq.ref)) return;
+      have.add(eq.ref); _equivMarcados.add(eq.ref); extra.push(eq);
+    });
+  });
+  if(!extra.length) return lista;
+  // entre los equivalentes, primero los que SÍ tienen existencia — que es justo para lo que sirven
+  extra.sort((a,b)=>{
+    const sa = Number(peekInv(a.ref).stock)||0, sb = Number(peekInv(b.ref).stock)||0;
+    return (sb>0)-(sa>0) || sb-sa || _skuCollator.compare(String(a.ref), String(b.ref));
+  });
+  return lista.concat(extra);
+}
 function getFilteredProducts(){
   const q = searchTerm.toLowerCase().replace(/^\*+|\*+$/g,''); // quitar asteriscos Code 39
   const _nq = normSku(q);
+  _equivMarcados = new Set();
   // (03-dic-2026) Si lo escrito es un SKU, código Zebra o código de barras EXACTO, sale solo ese artículo.
   // Antes "1.23004" -> "123004" salía también dentro de referencias ajenas (BMW 33 12 3 004 336, Mercedes 541 230 0411).
   if(_nq.length >= 4){
@@ -1725,7 +1786,9 @@ function getFilteredProducts(){
         const bSku = normSku(b.ref) === _nq ? 0 : 1;
         return aSku - bSku || _skuCollator.compare(String(a.ref), String(b.ref));
       });
-      return exactos;
+      // (12-dic-2026) Detrás del artículo que se buscó salen los que comparten número original,
+      // para ver de cuál hay si éste está en cero. El buscado siempre va primero.
+      return conEquivalentes(exactos);
     }
   }
   const res = visibleProducts().filter(p=>{
@@ -1763,10 +1826,12 @@ function productCardHtml(p){
   const gtinLine = `<div><b>${tr('Código de barras','Barcode')}</b><span>${zebraBarcodeSvg ? `<div class="product-barcode-wrap">${zebraBarcodeSvg}<small>Zebra ${zebraCode}</small></div>` : ''}${gtinAll.map(g=>`<div>${g}</div>`).join('')}</span></div>`;
   const locLine = inv.location ? allLocationsLabel(inv) : tr('Sin asignar','Unassigned');
   return `
-  <article class="product-card" data-ref="${p.ref}">
+  <article class="product-card${_equivMarcados.has(p.ref) ? ' product-card--equiv' : ''}" data-ref="${p.ref}">
     <div class="product-visual" onclick="event.stopPropagation();openZoom('${p.ref}')"><img src="${p.img}" alt="${p.title} — ${p.ref}" loading="lazy" onerror="this.src='img/mascota-rinoceronte.svg'"></div>
     <div class="product-info">
-      <div class="product-marca-row"><span class="marca-badge">${p.marca}</span><b style="color:#92a5c4;font-size:.62rem;">${p.cat}</b></div>
+      <!-- (12-dic-2026) Si esta tarjeta salió por compartir número original con lo que se buscó,
+           se marca "⇄ Equivalente" para que no se confunda con el artículo que se pidió. -->
+      <div class="product-marca-row"><span class="marca-badge">${p.marca}</span>${_equivMarcados.has(p.ref) ? `<span class="equiv-badge" title="Tiene el mismo número original que el artículo que buscaste">⇄ ${tr('Equivalente','Equivalent')}</span>` : `<b style="color:#92a5c4;font-size:.62rem;">${p.cat}</b>`}</div>
       <span class="product-sku"><small>SKU</small>${p.sku}</span>
       <h3 style="margin:2px 0 6px;">${p.title}</h3>
       <div class="product-idlines">
@@ -1781,11 +1846,13 @@ function productCardHtml(p){
         ${stockPillHtml(inv.stock)}
         <span class="stock-location">📍 ${locLine}</span>
       </div>
-      <div class="product-footer-row${currentUser ? (currentUser.role==='admin' ? ' product-footer-row--4' : ' product-footer-row--3') : ''}">
+      <!-- (12-dic-2026) La tarjeta se dejó con un solo botón. Antes tenía cuatro ("+ Carrito",
+           "Ver original", "🏷️ GTIN", "🔗 Conector") y el texto salía cortado ("r origina", "Conect").
+           Los otros tres se fueron a la ficha, que se abre tocando la tarjeta: "Ver original" está
+           en la fila de acciones de arriba, y los códigos, las referencias originales y los
+           productos enlazados, todos juntos en la pestaña "Códigos y referencias". -->
+      <div class="product-footer-row">
         <button class="btn-cart" onclick="event.stopPropagation();addToCart('${p.ref}')">+ ${tr('Carrito','Cart')}</button>
-        <a class="btn-original" href="${p.sourceUrl}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${tr('Ver original ↗','View original ↗')}</a>
-        ${currentUser ? `<button class="btn-gtin" title="Agregar un código de barra (ej. si es viejo)" onclick="event.stopPropagation();openArticleDetailAndAddGtin('${p.ref}')">🏷️ GTIN</button>` : ''}
-        ${currentUser && currentUser.role==='admin' ? `<button class="btn-conector" title="Enlazar con otro producto" onclick="event.stopPropagation();openArticleDetailAndLink('${p.ref}')">🔗 Conector</button>` : ''}
       </div>
     </div>
   </article>`;
@@ -4061,7 +4128,7 @@ function submitNewArticle(){
 
 /* ================= FICHA DE ARTÍCULO (detalle al tocar un artículo) ================= */
 let articleDetailRef = null;
-let articleDetailTab = 'resumen';   // (10-dic-2026) pestaña activa de la ficha: resumen | codigos | zebra | precio | conteo | editar
+let articleDetailTab = 'codigos';   // (12-dic-2026) pestaña activa de la ficha: codigos | zebra | precio | conteo | editar
 let linkPickerOpen = false;         // (10-dic-2026) si está abierto el buscador para enlazar productos
 let linkPickerQuery = '';
 let zplConfig = { start: 1, qty: 1, showInternal: true, showBarcode: true, showSku: true, showName: true };
@@ -4070,7 +4137,7 @@ function openArticleDetail(ref){
   const p = PRODUCTS_BY_REF[ref];
   if(!p) return;
   articleDetailRef = ref;
-  articleDetailTab = 'resumen';
+  articleDetailTab = 'codigos';
   linkPickerOpen = false;
   linkPickerQuery = '';
   zplConfig = { start: 1, qty: 1, showInternal: true, showBarcode: true, showSku: true, showName: true };
@@ -4082,13 +4149,14 @@ function openArticleDetail(ref){
 function openArticleDetailAndLink(ref){
   if(!currentUser || currentUser.role!=='admin') return;
   openArticleDetail(ref);
+  articleDetailTab = 'codigos';
   linkPickerOpen = true;
   renderArticleDetail();
   setTimeout(()=>{ const el=document.getElementById('linkPickerInput'); if(el) el.focus(); }, 60);
 }
-// (10-dic-2026) Botón "🏷️ GTIN" de la tarjeta del catálogo (cualquier usuario logueado):
-// abre la ficha directo en Códigos y referencias para agregar un código de barra
-// (ej. uno viejo que el fabricante ya no usa) sin tocar el enlace de productos.
+// (12-dic-2026) Atajos para abrir la ficha ya puesta en lo que se va a hacer. Ya no hay botones
+// en la tarjeta que los llamen (se quitaron por lo apretados que quedaban), pero se dejan porque
+// sirven desde cualquier otro lado y no estorban.
 function openArticleDetailAndAddGtin(ref){
   if(!currentUser) return;
   openArticleDetail(ref);
@@ -4115,15 +4183,17 @@ function renderArticleDetail(){
   const linkedRefs = getLinkedRefs(ref);
 
   // (10-dic-2026) Ficha en pestañas: Resumen / Códigos y referencias / Zebra / Precio / Conteo / Editar.
+  // (12-dic-2026) Se quitó la pestaña "Resumen": lo único que tenía eran los productos enlazados,
+  // que ahora viven en "Códigos y referencias" junto con los códigos de barra y las referencias
+  // originales. Así la ficha abre directo donde está todo y no hay que andar brincando pestañas.
   const tabs = [
-    {id:'resumen', label:'Resumen'},
     {id:'codigos', label:'Códigos y referencias'},
     {id:'zebra', label:'Zebra'},
     {id:'precio', label:'Precio'},
     {id:'conteo', label:'Conteo'},
   ];
   if(isAdmin) tabs.push({id:'editar', label:'Editar'});
-  if(!tabs.some(t=>t.id===articleDetailTab)) articleDetailTab = 'resumen';
+  if(!tabs.some(t=>t.id===articleDetailTab)) articleDetailTab = 'codigos';
   const tabBarHtml = `<div class="art-tabs">${tabs.map(t=>`<button class="art-tab-btn${articleDetailTab===t.id?' is-active':''}" onclick="switchArticleTab('${t.id}')">${t.label}</button>`).join('')}</div>`;
 
   const linkedChipsHtml = linkedRefs.length ? `<div class="linked-list">${linkedRefs.map(r=>{
@@ -4142,17 +4212,6 @@ function renderArticleDetail(){
       </div>` : '';
 
   const panelsHtml = {
-    resumen: `
-    <div class="art-section">
-      <div class="art-section-kicker">🔗 Se vende/usa junto con</div>
-      <h4>Productos enlazados</h4>
-      <p class="art-section-sub">Enlaza aquí los productos que suelen llevarse juntos (ej. un kit de varias piezas). Al buscar cualquier SKU o número original de uno de ellos, van a aparecer todos juntos.</p>
-      ${linkedChipsHtml}
-      <div class="art-actions-row">
-        <button class="mini-btn mini-btn--wa" onclick="toggleLinkPicker()">${linkPickerOpen ? 'Cancelar' : '🔗 Enlazar producto'}</button>
-      </div>
-      ${linkPickerHtml}
-    </div>`,
     codigos: `
     <div class="art-section">
       <div class="art-section-kicker">Códigos de barras</div>
@@ -4180,6 +4239,17 @@ function renderArticleDetail(){
         <input type="text" id="artAddOeInput" placeholder="Ej. Volvo 20514235 — varias separadas por coma">
         <button class="mini-btn mini-btn--wa" onclick="addOeRefFromInput('${ref}')">Guardar referencia</button>
       </div>
+    </div>
+
+    <div class="art-section">
+      <div class="art-section-kicker">🔗 Se vende/usa junto con</div>
+      <h4>Productos enlazados</h4>
+      <p class="art-section-sub">Enlaza aquí los productos que suelen llevarse juntos (ej. un kit de varias piezas). Al buscar cualquier SKU o número original de uno de ellos, van a aparecer todos juntos.</p>
+      ${linkedChipsHtml}
+      <div class="art-actions-row">
+        <button class="mini-btn mini-btn--wa" onclick="toggleLinkPicker()">${linkPickerOpen ? 'Cancelar' : '🔗 Enlazar producto'}</button>
+      </div>
+      ${linkPickerHtml}
     </div>`,
     precio: `
     <div class="art-section">
@@ -4269,6 +4339,8 @@ function renderArticleDetail(){
         </div>
         <div class="art-actions-row">
           ${isAdmin ? `<button class="mini-btn mini-btn--wa" onclick="switchArticleTab('editar')">✏️ Editar artículo</button>` : ''}
+          <!-- (12-dic-2026) "Ver original" se quitó de la tarjeta del catálogo y vive aquí -->
+          ${p.sourceUrl ? `<a class="mini-btn" href="${p.sourceUrl}" target="_blank" rel="noopener">Ver original ↗</a>` : ''}
           <button class="mini-btn" onclick="etPrintSku('${ref}')">🖨 Imprimir SKU grande</button>
           <button class="mini-btn" onclick="switchArticleTab('codigos'); setTimeout(()=>{ const el=document.getElementById('artAddGtinInput'); if(el) el.focus(); }, 60)">Agregar otro GTIN</button>
           <button class="mini-btn mini-btn--del" onclick="deleteArticleFromDetail('${ref}')">Eliminar artículo completo</button>
@@ -4417,6 +4489,7 @@ function addOeRefFromInput(ref){
   inv.oeRefs = inv.oeRefs.concat(added);
   if(!p._baseRefs) p._baseRefs = (p.refsList||[]).slice();
   p.refsList = Array.from(new Set(p._baseRefs.concat(inv.oeRefs)));
+  invalidarEquivalentes();   // (12-dic-2026) cambió un número original: hay que rearmar los equivalentes
   if(inv.product){ inv.product.refs = (inv.product.refs||[]).concat(added.filter(a=>!(inv.product.refs||[]).includes(a))); }
   _codeIndex = null; saveInventory(); renderArticleDetail(); renderProducts();
   showToast(added.length ? `Referencia guardada: ${added.join(', ')}` : 'Esa referencia ya estaba.');
@@ -4426,6 +4499,7 @@ function removeOeRef(ref, r){
   inv.oeRefs = (inv.oeRefs||[]).filter(x=>x !== r);
   if(inv.product && inv.product.refs) inv.product.refs = inv.product.refs.filter(x=>x !== r);
   p.refsList = Array.from(new Set((p._baseRefs||[]).concat(inv.oeRefs)));
+  invalidarEquivalentes();
   _codeIndex = null; saveInventory(); renderArticleDetail(); renderProducts(); showToast('Referencia quitada.');
 }
 function addAltGtinFromInput(ref){
