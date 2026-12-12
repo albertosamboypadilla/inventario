@@ -870,3 +870,19 @@ body{overflow-x:hidden;}
    demás mini-btn de esa fila (sin subrayado y con el texto centrado). */
 a.mini-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;text-decoration:none;line-height:1.35;}
 a.mini-btn:hover{background:rgba(45,118,255,.28);}
+
+/* ===== Ficha en una sola pantalla (12-dic-2026) =====
+   Se quitaron las pestañas: ahora todo va uno debajo del otro. Los botones de arriba ya no cambian
+   de pestaña, solo bajan hasta su parte, así que se ven como atajos y no como pestañas activas. */
+.art-tabs{position:sticky;top:0;z-index:4;backdrop-filter:blur(6px);}
+.art-tab-btn{flex:0 1 auto;}
+.art-tab-btn:hover{background:rgba(255,138,30,.16);color:#ffc98a;}
+.art-bloque{scroll-margin-top:62px;}
+.art-bloque--resaltado > .art-section{animation:artResalta 1.5s ease-out;}
+@keyframes artResalta{
+  0%{border-color:rgba(255,138,30,.85);box-shadow:0 0 0 3px rgba(255,138,30,.16);}
+  100%{border-color:rgba(91,132,204,.22);box-shadow:none;}
+}
+@media (prefers-reduced-motion:reduce){
+  .art-bloque--resaltado > .art-section{animation:none;}
+}

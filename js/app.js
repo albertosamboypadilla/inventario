@@ -4128,7 +4128,6 @@ function submitNewArticle(){
 
 /* ================= FICHA DE ARTÍCULO (detalle al tocar un artículo) ================= */
 let articleDetailRef = null;
-let articleDetailTab = 'codigos';   // (12-dic-2026) pestaña activa de la ficha: codigos | zebra | precio | conteo | editar
 let linkPickerOpen = false;         // (10-dic-2026) si está abierto el buscador para enlazar productos
 let linkPickerQuery = '';
 let zplConfig = { start: 1, qty: 1, showInternal: true, showBarcode: true, showSku: true, showName: true };
@@ -4137,22 +4136,20 @@ function openArticleDetail(ref){
   const p = PRODUCTS_BY_REF[ref];
   if(!p) return;
   articleDetailRef = ref;
-  articleDetailTab = 'codigos';
   linkPickerOpen = false;
   linkPickerQuery = '';
   zplConfig = { start: 1, qty: 1, showInternal: true, showBarcode: true, showSku: true, showName: true };
   renderArticleDetail();
   document.getElementById('articleDetailOverlay').classList.add('is-open');
 }
-// (10-dic-2026) Botón "🔗 Conector" de la tarjeta del catálogo (solo administradores):
-// abre la ficha directo en Resumen con el buscador de enlace ya abierto.
+// Abre la ficha con el buscador de enlace ya abierto (solo administradores)
 function openArticleDetailAndLink(ref){
   if(!currentUser || currentUser.role!=='admin') return;
   openArticleDetail(ref);
-  articleDetailTab = 'codigos';
   linkPickerOpen = true;
   renderArticleDetail();
-  setTimeout(()=>{ const el=document.getElementById('linkPickerInput'); if(el) el.focus(); }, 60);
+  irASeccionArticulo('codigos');
+  setTimeout(()=>{ const el=document.getElementById('linkPickerInput'); if(el) el.focus(); }, 300);
 }
 // (12-dic-2026) Atajos para abrir la ficha ya puesta en lo que se va a hacer. Ya no hay botones
 // en la tarjeta que los llamen (se quitaron por lo apretados que quedaban), pero se dejan porque
@@ -4160,9 +4157,7 @@ function openArticleDetailAndLink(ref){
 function openArticleDetailAndAddGtin(ref){
   if(!currentUser) return;
   openArticleDetail(ref);
-  articleDetailTab = 'codigos';
-  renderArticleDetail();
-  setTimeout(()=>{ const el=document.getElementById('artAddGtinInput'); if(el) el.focus(); }, 60);
+  setTimeout(()=>{ const el=document.getElementById('artAddGtinInput'); if(el) el.focus(); }, 120);
 }
 function closeArticleDetail(){
   const ov = document.getElementById('articleDetailOverlay');
@@ -4183,18 +4178,18 @@ function renderArticleDetail(){
   const linkedRefs = getLinkedRefs(ref);
 
   // (10-dic-2026) Ficha en pestañas: Resumen / Códigos y referencias / Zebra / Precio / Conteo / Editar.
-  // (12-dic-2026) Se quitó la pestaña "Resumen": lo único que tenía eran los productos enlazados,
-  // que ahora viven en "Códigos y referencias" junto con los códigos de barra y las referencias
-  // originales. Así la ficha abre directo donde está todo y no hay que andar brincando pestañas.
-  const tabs = [
+  // (12-dic-2026) Se quitaron las pestañas de la ficha. Alberto las pidió todas en una sola pantalla
+  // "para mayor facilidad de poner cualquier cosa": antes, para meter un GTIN, una referencia, el
+  // precio o el conteo había que andar brincando de pestaña en pestaña. Ahora va todo uno debajo del
+  // otro, en orden de lo que más se usa. Arriba quedan unos accesos que solo bajan a su parte.
+  const secciones = [
     {id:'codigos', label:'Códigos y referencias'},
-    {id:'zebra', label:'Zebra'},
-    {id:'precio', label:'Precio'},
-    {id:'conteo', label:'Conteo'},
+    {id:'precio',  label:'Precio'},
+    {id:'conteo',  label:'Conteo'},
+    {id:'zebra',   label:'Zebra'},
   ];
-  if(isAdmin) tabs.push({id:'editar', label:'Editar'});
-  if(!tabs.some(t=>t.id===articleDetailTab)) articleDetailTab = 'codigos';
-  const tabBarHtml = `<div class="art-tabs">${tabs.map(t=>`<button class="art-tab-btn${articleDetailTab===t.id?' is-active':''}" onclick="switchArticleTab('${t.id}')">${t.label}</button>`).join('')}</div>`;
+  if(isAdmin) secciones.push({id:'editar', label:'Editar'});
+  const tabBarHtml = `<div class="art-tabs">${secciones.map(t=>`<button class="art-tab-btn" onclick="irASeccionArticulo('${t.id}')">${t.label}</button>`).join('')}</div>`;
 
   const linkedChipsHtml = linkedRefs.length ? `<div class="linked-list">${linkedRefs.map(r=>{
     const lp = PRODUCTS_BY_REF[r];
@@ -4338,27 +4333,33 @@ function renderArticleDetail(){
           <div class="art-stat-box"><span>Ubicación actual</span><b style="font-size:.86rem;">${formatLocationLabel(inv.location)}${extraLocs(inv).map(l=>`<br><span class="extra-loc" title="Quitar esta ubicación" onclick="removeExtraLocation('${ref}','${l}')">＋ ${formatLocationLabel(l)} ✕</span>`).join('')}</b></div>
         </div>
         <div class="art-actions-row">
-          ${isAdmin ? `<button class="mini-btn mini-btn--wa" onclick="switchArticleTab('editar')">✏️ Editar artículo</button>` : ''}
+          ${isAdmin ? `<button class="mini-btn mini-btn--wa" onclick="irASeccionArticulo('editar')">✏️ Editar artículo</button>` : ''}
           <!-- (12-dic-2026) "Ver original" se quitó de la tarjeta del catálogo y vive aquí -->
           ${p.sourceUrl ? `<a class="mini-btn" href="${p.sourceUrl}" target="_blank" rel="noopener">Ver original ↗</a>` : ''}
           <button class="mini-btn" onclick="etPrintSku('${ref}')">🖨 Imprimir SKU grande</button>
-          <button class="mini-btn" onclick="switchArticleTab('codigos'); setTimeout(()=>{ const el=document.getElementById('artAddGtinInput'); if(el) el.focus(); }, 60)">Agregar otro GTIN</button>
+          <button class="mini-btn" onclick="irASeccionArticulo('codigos'); setTimeout(()=>{ const el=document.getElementById('artAddGtinInput'); if(el) el.focus(); }, 300)">Agregar otro GTIN</button>
           <button class="mini-btn mini-btn--del" onclick="deleteArticleFromDetail('${ref}')">Eliminar artículo completo</button>
         </div>
       </div>
     </div>
 
     ${tabBarHtml}
-    ${panelsHtml[articleDetailTab] || ''}
+    ${secciones.map(s=>`<div class="art-bloque" id="artSec-${s.id}">${panelsHtml[s.id] || ''}</div>`).join('')}
   `;
   renderZplPreview();
 }
-// (10-dic-2026) Cambia de pestaña en la ficha del artículo (Resumen/Códigos/Zebra/Precio/Conteo/Editar).
-function switchArticleTab(tab){
-  articleDetailTab = tab;
-  linkPickerOpen = false;
-  renderArticleDetail();
+// (12-dic-2026) Ya no hay pestañas: los botones de arriba solo bajan hasta su parte de la ficha.
+function irASeccionArticulo(id){
+  const el = document.getElementById('artSec-' + id);
+  if(!el) return;
+  el.scrollIntoView({behavior:'smooth', block:'start'});
+  el.classList.remove('art-bloque--resaltado');
+  void el.offsetWidth;                       // reinicia la animación si se toca dos veces seguidas
+  el.classList.add('art-bloque--resaltado');
 }
+// (12-dic-2026) Ya no hay pestañas en la ficha (está todo en una sola pantalla). Se deja esta
+// función por si algo viejo todavía la llama: en vez de cambiar de pestaña, baja a esa sección.
+function switchArticleTab(tab){ irASeccionArticulo(tab); }
 /* ---- Enlazar productos: para kits o piezas que siempre se venden/usan juntas.
    Al buscar cualquier SKU/GTIN/referencia original de uno, aparecen todos (ver getFilteredProducts).
    Guardado simétrico (malla completa): cada miembro del grupo conoce a todos los demás. ---- */
