@@ -4737,9 +4737,14 @@ function etRefreshPreviews(){ const d = etSample(); document.querySelectorAll('.
 // Si la laptop no contesta o no encuentra la Zebra, se prueba el servidor con el que trabaja la página.
 async function etImprimir(zpl){
   const sv = srvSettings(); const imp = (window.EUROTRUCK_SERVER && window.EUROTRUCK_SERVER.impresora) || '';
-  const urls = [...new Set([imp, sv.url].filter(Boolean))]; let primero = null;
+  // (22-dic-2026) La Zebra vive en SAMBOY1. Se prueban varias direcciones, de la mas rapida a la mas lenta:
+      //   1) localhost  -> si la pagina esta abierta EN la PC de la Zebra: instantaneo, sin pasar por internet
+      //   2) lo que diga /api/config (impresoraUrl)
+      //   3) SAMBOY1 fija, por si el navegador tiene una copia vieja de este archivo
+      //   4) el servidor con el que trabaja la pagina
+      const urls = [...new Set(['http://localhost:8787', imp, 'https://samboy1.tail0ccce7.ts.net', sv.url].filter(Boolean))]; let primero = null;
   for(const u of urls){
-    let r; try{ r = await fetch(u + '/api/imprimir', {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer ' + sv.token}, body: JSON.stringify({zpl})}); }
+    let r; try{ r = await fetch(u + '/api/imprimir', {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer ' + sv.token}, body: JSON.stringify({zpl}), signal: AbortSignal.timeout(u.indexOf('localhost') >= 0 ? 1500 : 9000)}); }
     catch(e){ primero = primero || new Error('La PC de la Zebra no responde'); continue; }
     const j = await r.json().catch(()=>({}));
     if(r.ok) return j;
