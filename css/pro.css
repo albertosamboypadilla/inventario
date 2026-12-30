@@ -472,3 +472,6 @@ html .pro-pz-img img[src*="/img/fichas/"]{width:100%!important;height:100%!impor
 .product-visual:has(img[src*="/img/fichas/"])::before,
 .pd-visual:has(img[src*="/img/fichas/"])::before,
 .pro-pz-img:has(img[src*="/img/fichas/"])::before{display:none;}
+html.pro .fx-img:has(img[src*="/img/fichas/"]){padding:0!important;}
+html.pro .fx-img img[src*="/img/fichas/"]{width:100%!important;height:100%!important;object-fit:cover!important;mix-blend-mode:normal!important;animation:none!important;}
+.fx-img:has(img[src*="/img/fichas/"])::before{display:none;}

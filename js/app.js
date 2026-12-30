@@ -113,14 +113,14 @@ function dtImg(ref){
 // (30-dic-2026) Pedido de Alberto: el cliente (sin usuario) solo ve la foto de lo que HAY en existencia;
 // lo demás sale con el logo de Eurotruck. Con usuario se ven todas.
 const FOTO_PEDIDO = '/img/pieza-por-pedido-v1.webp';
-function fotoVista(p){
+function fotoVista(p, abierta){   // abierta = al abrir la pieza: sale el diseño Carretera (-b)
   const img = (p && p.img) || '';
   try{
     if(currentUser) return img;
     if(!PUB_WEB && !serverConfigured()) return (window.FOTOS_INV && window.FOTOS_INV.has(p.ref)) ? img : FOTO_PEDIDO;   // aún no llega la existencia
     if(!(Number(peekInv(p.ref).stock) > 0)) return FOTO_PEDIDO;
     const fi = window.FICHAS && window.FICHAS[p.ref];   // ficha con logo y N.º original (se hace sola: fichas-piezas/automaticas)
-    return fi ? '/img/fichas/' + fi : img;
+    return fi ? '/img/fichas/' + (abierta ? fi.replace('.webp?', '-b.webp?') : fi) : img;
   }catch(e){ return img; }
 }
 const PORTAL_URL = 'https://partnerportal.dieseltechnic.com/es/search/results?start=0&length=25&sort_by=_score&desc=1';
@@ -279,7 +279,10 @@ async function flushCodeReq(){
   }catch(e){ setTimeout(()=>requestInternalCodes(refs), 15000); }
   finally{ _codeBusy = false; waiters.forEach(w=>w()); }
 }
+// Cliente (sin usuario): no ve ni genera códigos Zebra. Antes el navegador le inventaba unos de mentira.
+function esCliente(){ try{ return !currentUser && !serverConfigured(); }catch(e){ return false; } }
 function getInternalCode(ref){
+  if(esCliente()) return '';
   if(internalCodes[ref]) return internalCodes[ref];
   if(codeServerOn()){ requestInternalCodes([ref]); return ''; }
   const code = String(nextInternalCode).padStart(5,'0');
@@ -291,6 +294,7 @@ function getInternalCode(ref){
 // Asigna códigos internos a muchas referencias de una sola vez, guardando una sola vez al final
 // (evita guardar el estado completo miles de veces seguidas al exportar el catálogo completo).
 function ensureInternalCodes(refs){
+  if(esCliente()) return Promise.resolve();
   if(codeServerOn()) return requestInternalCodes(refs);
   let assignedAny = false;
   refs.forEach(ref=>{
@@ -1854,7 +1858,8 @@ function productCardHtml(p){
   // El código de barras visible es el código Zebra que la propia web le asigna a cada
   // artículo (Code 39) — no el GTIN del fabricante — así se puede imprimir y escanear con
   // cualquier lector físico usando siempre el mismo código interno del negocio.
-  const zebraCode = internalCodes[p.ref] || getInternalCode(p.ref);
+  const cliente = esCliente();
+  const zebraCode = cliente ? '' : (internalCodes[p.ref] || getInternalCode(p.ref));
   const zebraBarcodeSvg = code39SvgHtml(zebraCode);
   const gtinLine = `<div><b>${tr('Código de barras','Barcode')}</b><span>${zebraBarcodeSvg ? `<div class="product-barcode-wrap">${zebraBarcodeSvg}<small>Zebra ${zebraCode}</small></div>` : ''}${gtinAll.map(g=>`<div>${g}</div>`).join('')}</span></div>`;
   const locLine = inv.location ? allLocationsLabel(inv) : tr('Sin asignar','Unassigned');
@@ -1864,11 +1869,11 @@ function productCardHtml(p){
     <div class="product-info">
       <!-- (12-dic-2026) Si esta tarjeta salió por compartir número original con lo que se buscó,
            se marca "⇄ Equivalente" para que no se confunda con el artículo que se pidió. -->
-      <div class="product-marca-row"><span class="marca-badge">${p.marca}</span>${_equivMarcados.has(p.ref) ? `<span class="equiv-badge" title="Tiene el mismo número original que el artículo que buscaste">⇄ ${tr('Equivalente','Equivalent')}</span>` : `<b style="color:#92a5c4;font-size:.62rem;">${p.cat}</b>`}</div>
+      <div class="product-marca-row"><span class="marca-badge">${cliente ? 'Eurotruck' : p.marca}</span>${_equivMarcados.has(p.ref) ? `<span class="equiv-badge" title="Tiene el mismo número original que el artículo que buscaste">⇄ ${tr('Equivalente','Equivalent')}</span>` : `<b style="color:#92a5c4;font-size:.62rem;">${p.cat}</b>`}</div>
       <span class="product-sku"><small>SKU</small>${p.sku}</span>
       <h3 style="margin:2px 0 6px;">${p.title}</h3>
       <div class="product-idlines">
-        ${gtinLine}
+        ${cliente ? '' : gtinLine}
         ${refsLine}
       </div>
       <div class="product-facts">
@@ -1877,7 +1882,7 @@ function productCardHtml(p){
       </div>
       <div class="stock-row">
         ${stockPillHtml(inv.stock)}
-        <span class="stock-location">📍 ${locLine}</span>
+        ${cliente ? '' : `<span class="stock-location">📍 ${locLine}</span>`}
       </div>
       <!-- (12-dic-2026) La tarjeta se dejó con un solo botón. Antes tenía cuatro ("+ Carrito",
            "Ver original", "🏷️ GTIN", "🔗 Conector") y el texto salía cortado ("r origina", "Conect").
@@ -1977,7 +1982,7 @@ function openProductModal(ref){
     <div class="pd-top">
       <div class="pd-visual" onclick="openZoom('${p.ref}')"><img src="${fotoVista(p)}" alt="${p.title} — ${p.ref}" onerror="this.src='img/mascota-rinoceronte.svg'"></div>
       <div>
-        <div class="product-marca-row"><span class="marca-badge">${p.marca}</span><b style="color:#92a5c4;font-size:.62rem;">${p.cat}</b></div>
+        <div class="product-marca-row"><span class="marca-badge">${esCliente() ? 'Eurotruck' : p.marca}</span><b style="color:#92a5c4;font-size:.62rem;">${p.cat}</b></div>
         <h3 class="pd-title">${p.title}</h3>
         ${descLine}
         ${stockPillHtml(inv.stock)}
@@ -2039,7 +2044,7 @@ function openZoom(ref){
   if(!p) return;
   const img = document.getElementById('zoomImage'), ov = document.getElementById('zoomOverlay');
   if(!_zoomEng) _zoomEng = etZoomEngine(img, ov);
-  img.src = fotoVista(p);
+  img.src = fotoVista(p, true);
   img.alt = p.title + ' — ' + p.ref;
   img.className = '';
   zoomLevel = 1; _zoomEng.reset();
