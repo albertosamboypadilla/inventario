@@ -1794,6 +1794,19 @@ function conEquivalentes(lista){
   });
   return lista.concat(extra);
 }
+// (30-dic-2026) Lo que ve el cliente de entrada: lo que tiene existencia o ya tiene su ficha hecha.
+function disponibleCliente(p){ return !!(window.FICHAS && window.FICHAS[p.ref]) || Number(peekInv(p.ref).stock) > 0; }
+let _marcasVista = null;
+function marcasSegunVista(){   // los números de las marcas van según lo que esa persona ve
+  const cli = esCliente(), k = cli ? PUB_WEB : 'empresa';
+  if(_marcasVista === k) return; _marcasVista = k;
+  const n = {}; products.forEach(p=>{ if(!cli || disponibleCliente(p)) n[p.brand] = (n[p.brand]||0) + 1; });
+  document.querySelectorAll('#brandFilters .filter-chip').forEach(c=>{
+    const b = c.dataset.filter; if(b === 'Todas') return;
+    const s = c.querySelector('small'); if(s) s.textContent = '(' + (n[b]||0) + ')';
+    c.style.display = cli && (!n[b] || b === MARCA_FIJA) ? 'none' : '';
+  });
+}
 function getFilteredProducts(){
   const q = searchTerm.toLowerCase().replace(/^\*+|\*+$/g,''); // quitar asteriscos Code 39
   const _nq = normSku(q);
@@ -1830,7 +1843,9 @@ function getFilteredProducts(){
       return conEquivalentes(exactos);
     }
   }
+  const soloLoQueHay = !q && esCliente();   // el cliente, sin buscar, ve lo que hay; buscando, también lo que se pide
   const res = visibleProducts().filter(p=>{
+    if(soloLoQueHay && !disponibleCliente(p)) return false;
     const matchesBrand = activeBrand==='Todas' || p.brand===activeBrand;
     if(!matchesBrand) return false;
     if(window.__etSis && !window.__etSis(p)) return false;
@@ -1901,6 +1916,7 @@ function productCardHtml(p){
 function renderProducts(){
   try{ restoreCustomProducts(); }catch(e){}
   const grid = document.getElementById('productGrid');
+  try{ marcasSegunVista(); }catch(e){}
   const filtered = getFilteredProducts();
   document.getElementById('catalogCount').textContent = currentLang==='en' ? (filtered.length + ' item' + (filtered.length===1?'':'s')) : (filtered.length + ' artículo' + (filtered.length===1?'':'s'));
   document.getElementById('emptyCatalog').style.display = filtered.length ? 'none' : 'block';

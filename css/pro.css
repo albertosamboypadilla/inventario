@@ -478,8 +478,8 @@ html.pro .fx-img img[src*="/img/fichas/"]{width:100%!important;height:100%!impor
 /* ===== Fondo por estaciones (js/estaciones.js) ===== */
 #estacion{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:linear-gradient(var(--c1),var(--c2) 58%,var(--c3));}
 #estacion canvas,#estacion svg{position:absolute;left:0;bottom:0;width:100%;}#estacion canvas{height:100%;}#estacion svg{height:min(46vh,430px);}
-#estacion .es-astro{position:absolute;right:13%;top:16%;width:110px;height:110px;border-radius:50%;background:var(--as);box-shadow:0 0 90px 34px var(--ah);}
-#estacion .m1{fill:var(--m1);}#estacion .m2{fill:var(--m2);}#estacion .m3{fill:var(--m3);}#estacion .via{fill:var(--vi);}#estacion .ra{stroke:var(--ra);stroke-width:2.5;stroke-dasharray:34 26;opacity:.7;}
+#estacion svg *{stroke:none;}#estacion .es-astro{position:absolute;right:2.5%;top:24%;width:clamp(44px,6vw,92px);aspect-ratio:1;border-radius:50%;background:var(--as);box-shadow:0 0 90px 34px var(--ah);}
+#estacion .m1{fill:var(--m1);}#estacion .m2{fill:var(--m2);}#estacion .m3{fill:var(--m3);}#estacion .via{fill:var(--vi);}#estacion svg .ra{stroke:var(--ra);stroke-width:2.5;stroke-dasharray:34 26;opacity:.7;}
 #estacion .tr{fill:var(--tr);}#estacion .co{fill:var(--co);}#estacion .ni{fill:var(--ni);}
 #estacion .es-camion{animation:esCamion 38s linear infinite;fill:#0b0f16;}#estacion .cm{fill:#ffc300;}#estacion .cv{fill:#dff0ff;}
 @keyframes esCamion{from{transform:translate(-140px,292px);}to{transform:translate(1560px,292px);}}
