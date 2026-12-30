@@ -1891,9 +1891,22 @@ function renderProducts(){
   const loadMoreWrap = document.getElementById('catalogLoadMore');
   loadMoreWrap.style.display = filtered.length > shown.length ? 'flex' : 'none';
 }
+// (30-dic-2026) "Cargar más": se agregan las tarjetas nuevas DEBAJO y la pantalla se queda donde
+// estaba. Antes se volvía a pintar todo y el navegador seguía al botón hasta el final de la lista:
+// había que subir para después ir bajando.
 function loadMoreProducts(){
+  const grid = document.getElementById('productGrid'), y = window.scrollY;
+  const quieto = ()=>{ if(Math.abs(window.scrollY - y) > 1) window.scrollTo({top:y, behavior:'instant'}); };
+  const antes = Array.from(grid.children, c=>c.dataset.ref);
   visibleCount += PAGE_SIZE;
-  renderProducts();
+  const lista = getFilteredProducts();
+  if(antes.length && antes.every((r, i)=>lista[i] && lista[i].ref === r)){
+    const nuevos = lista.slice(antes.length, visibleCount);
+    ensureInternalCodes(nuevos.map(p=>p.ref));
+    grid.insertAdjacentHTML('beforeend', nuevos.map(productCardHtml).join(''));
+    document.getElementById('catalogLoadMore').style.display = lista.length > visibleCount ? 'flex' : 'none';
+  } else renderProducts();   // la lista cambió mientras tanto (ej. entró existencia): se pinta completa
+  quieto(); requestAnimationFrame(quieto);
 }
 document.getElementById('brandFilters').addEventListener('click', e=>{
   const chip = e.target.closest('.filter-chip');
