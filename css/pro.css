@@ -475,3 +475,25 @@ html .pro-pz-img img[src*="/img/fichas/"]{width:100%!important;height:100%!impor
 html.pro .fx-img:has(img[src*="/img/fichas/"]){padding:0!important;}
 html.pro .fx-img img[src*="/img/fichas/"]{width:100%!important;height:100%!important;object-fit:cover!important;mix-blend-mode:normal!important;animation:none!important;}
 .fx-img:has(img[src*="/img/fichas/"])::before{display:none;}
+/* ===== Fondo por estaciones (js/estaciones.js) ===== */
+#estacion{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:linear-gradient(var(--c1),var(--c2) 58%,var(--c3));}
+#estacion canvas,#estacion svg{position:absolute;left:0;bottom:0;width:100%;}#estacion canvas{height:100%;}#estacion svg{height:min(46vh,430px);}
+#estacion .es-astro{position:absolute;right:13%;top:16%;width:110px;height:110px;border-radius:50%;background:var(--as);box-shadow:0 0 90px 34px var(--ah);}
+#estacion .m1{fill:var(--m1);}#estacion .m2{fill:var(--m2);}#estacion .m3{fill:var(--m3);}#estacion .via{fill:var(--vi);}#estacion .ra{stroke:var(--ra);stroke-width:2.5;stroke-dasharray:34 26;opacity:.7;}
+#estacion .tr{fill:var(--tr);}#estacion .co{fill:var(--co);}#estacion .ni{fill:var(--ni);}
+#estacion .es-camion{animation:esCamion 38s linear infinite;fill:#0b0f16;}#estacion .cm{fill:#ffc300;}#estacion .cv{fill:#dff0ff;}
+@keyframes esCamion{from{transform:translate(-140px,292px);}to{transform:translate(1560px,292px);}}
+@media (prefers-reduced-motion:reduce){#estacion .es-camion{animation:none;transform:translate(980px,292px);}}
+html.con-estacion main,html.con-estacion main>section:not(.pro-cta):not(.pro-hero),html.con-estacion main>.pro-marcas,html.con-estacion main>.pro-sec{background:transparent!important;}
+/* noche (tema oscuro) */
+html.es-invierno{--c1:#08142c;--c2:#12305c;--c3:#3c6596;--as:#eef5ff;--ah:#bcd6ff40;--m1:#33588a;--m2:#24497a;--m3:#d3e2f3;--vi:#1a2a42;--ra:#e8f1fb;--tr:#1c2c3f;--co:#17406a;--ni:#e6f0fb;}
+html.es-primavera{--c1:#101a38;--c2:#352a5c;--c3:#a3597f;--as:#ffe6ee;--ah:#ff9ec450;--m1:#553a70;--m2:#3b3f63;--m3:#2f6a4c;--vi:#1d2433;--ra:#ffe9f1;--tr:#3a2436;--co:#e883ab;--ni:#ffc4da;}
+html.es-verano{--c1:#0b1a3a;--c2:#4a2c5e;--c3:#ee7b3d;--as:#ffd257;--ah:#ff9d3c70;--m1:#6b3560;--m2:#43294f;--m3:#1d3a40;--vi:#1a1d29;--ra:#ffd98a;--tr:#1c1626;--co:#17302f;--ni:#17302f;}
+html.es-otono{--c1:#171527;--c2:#4a2430;--c3:#bd5f28;--as:#ffdba0;--ah:#ffa24855;--m1:#6a3231;--m2:#4d2729;--m3:#74421f;--vi:#211c20;--ra:#ffdf9e;--tr:#2c1816;--co:#dd7426;--ni:#f3ab3c;}
+/* dia (tema claro) */
+html.es-invierno:not(.oscuro){--c1:#dcebfa;--c2:#eef6fd;--c3:#ffffff;--as:#fff;--ah:#ffffffcc;--m1:#c4d9ee;--m2:#afcae4;--m3:#fff;--vi:#8296ac;--ra:#fff;--tr:#6d7f92;--co:#6f9cc0;--ni:#fff;}
+html.es-primavera:not(.oscuro){--c1:#dff1ff;--c2:#fff2f7;--c3:#ffe3ed;--as:#fff3c4;--ah:#ffe9a0aa;--m1:#d5dcf2;--m2:#c0e0cb;--m3:#93cd9d;--vi:#8d98a6;--ra:#fff;--tr:#8d6a62;--co:#f6a3c1;--ni:#ffd3e2;}
+html.es-verano:not(.oscuro){--c1:#bfe6ff;--c2:#e8f7ff;--c3:#fff0c9;--as:#ffd449;--ah:#ffe48aaa;--m1:#a9d5e4;--m2:#8bcab0;--m3:#f0d79b;--vi:#8d98a6;--ra:#fff;--tr:#a27a4c;--co:#3f9f70;--ni:#3f9f70;}
+html.es-otono:not(.oscuro){--c1:#fdeeda;--c2:#fff6e9;--c3:#ffe2bd;--as:#ffc766;--ah:#ffd58faa;--m1:#edcfae;--m2:#e2b083;--m3:#cf935a;--vi:#9a8d86;--ra:#fff;--tr:#8a5a3c;--co:#e08232;--ni:#f4b54c;}
+/* Al abrir la foto en grande: logo de Eurotruck difuminado en el centro */
+#zoomOverlay::after{content:'';position:absolute;left:50%;top:50%;width:min(44vw,400px);aspect-ratio:1.25;transform:translate(-50%,-50%);background:url('/img/logo-eurotruck-v1.webp') center/contain no-repeat;opacity:.2;pointer-events:none;}
