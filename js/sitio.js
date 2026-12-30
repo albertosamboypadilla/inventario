@@ -83,6 +83,19 @@ function gtinsConocidos() {
 // Si una referencia no dice marca, se deja como antes (empata con cualquiera).
 const marcaRef = r => { const t = String(r || ''); const i = t.indexOf(':'); return i > 0 && /^[A-Za-zÀ-ÿ&'.\s-]+$/.test(t.slice(0, i)) ? norm(t.slice(0, i)) : ''; };
 const claveOE = r => norm(sinRevision(String(r).split(':').pop())).replace(/^(SCANIA|VOLVO|MAN|IVECO|DAF|MERCEDESBENZ|RENAULT|ZG)/, '');
+// Regla (12-dic-2026, Alberto): el Multi/EPC de Eurotruck es SOLO de Scania y Mercedes-Benz.
+// Un codigo original o de referencia que venga con OTRA marca delante ("DAF:1506217",
+// "Volvo:...", "MAN:...") no se muestra: es la pieza de otro camion y confunde en el mostrador.
+// El que no dice marca se deja como esta (regla del 01-dic). Solo cambia lo que se VE;
+// el dato del catalogo y del inventario no se toca.
+// Vale cualquier forma de la marca: "Scania", "SCANIA CV AB", "Mercedes-Benz", "Mercedes", "MB".
+// (12-dic-2026, Alberto lo apreto mas): SOLO Scania o Mercedes, nada mas. Un codigo que trae la
+// marca delante vale por esa marca. Un codigo SIN marca (el p.oe del articulo, o los que se
+// escriben a mano en la ficha) no dice marca por si mismo: vale por la marca del ARTICULO, asi
+// que el numero original de una pieza Scania se sigue viendo y el de una DAF no.
+const RX_MARCA_MULTI = /^(SCANIA|MERCEDES|MB$)/;
+const esMarcaMulti = (r, marcaArt) => RX_MARCA_MULTI.test(marcaRef(r) || norm(marcaArt));
+const soloMarcaMulti = (L, marcaArt) => (L || []).filter(r => esMarcaMulti(r, marcaArt));
 let OEB = null;
 function indiceOE() {
   if (OE) return OE; OE = new Map(); OEB = new Map();
@@ -147,7 +160,7 @@ const EPC = (() => {
   const num = s => String(SIS.findIndex(x => x[0] === s) + 1).padStart(2, '0');
   function base() { const m = estado.marca; return window.__etProducts().filter(p => !m || p.brand === m || p.brand === 'Multibrand' || p.brand === 'DT Spare Parts'); }
   function stockDe(ref) { try { const i = peekInv(ref); return { n: Number(i.stock) || 0, loc: (i.location || (i.extraLocations || []).length) ? allLocationsLabel(i) : '' }; } catch (e) { return { n: 0, loc: '' }; } }
-  const oe1 = p => { const r = (p.refsList || [])[0] || p.oe || ''; return String(r).split(':').pop(); };
+  const oe1 = p => { const r = soloMarcaMulti(p.refsList, p.brand)[0] || (esMarcaMulti(p.oe, p.brand) ? p.oe : '') || ''; return String(r).split(':').pop(); };
 
   function vehiculo() {
     const t = $('#epcTruck'), v = estado.vin;
@@ -299,7 +312,7 @@ const EPC = (() => {
     if (!p && estado.lam) { S.innerHTML = tabs + `<div class="mx-inv-empty mx-desp-hint"><b>${tr2('Toca un número del despiece', 'Tap a number on the drawing')}</b><span>${tr2('Aquí aparece la pieza de tu inventario: stock, ubicación, código Zebra y precio.', 'Your inventory item shows here: stock, location, Zebra code and price.')}</span></div>`; return; }
     if (!p) { S.innerHTML = tabs + `<div class="mx-inv-empty"><b>${tr2('Selecciona una pieza', 'Select a part')}</b><span>${tr2('Elige un grupo y un tipo de pieza, y toca una pieza de la lista. Aquí aparece lo que tienes en tu inventario.', 'Choose a group and a part type, then tap a part. What you have in stock shows here.')}</span></div>`; return; }
     const logged = typeof currentUser !== 'undefined' && currentUser, verCosto = logged && typeof canSeeCost === 'function' && canSeeCost();
-    const oes = [...new Set([...(p.refsList || []), p.oe].filter(Boolean))];
+    const oes = soloMarcaMulti([...new Set([...(p.refsList || []), p.oe].filter(Boolean))], p.brand);
     const enInv = r => { const row = typeof inventoryState !== 'undefined' ? inventoryState[r] : null; return !!(row && (Number(row.stock) > 0 || row.location || (row.extraLocations || []).length || row.product)); };
     const cand = [p.ref, ...equivalentes(p)].filter((r, i, a) => a.indexOf(r) === i);
     const mios = cand.filter(enInv).map(r => ({ q: PRODUCTS_BY_REF[r], s: stockDe(r), inv: peekInv(r) })).filter(x => x.q).sort((a, b) => b.s.n - a.s.n);
@@ -759,7 +772,7 @@ function fxOtrosConMismoCodigo(p) {
   } catch (e) { return ''; }
 }
 function fxRefs(p, inv) {
-  const R = [...new Set([...(p.refsList || []), ...((inv && inv.oeRefs) || [])])];
+  const R = soloMarcaMulti([...new Set([...(p.refsList || []), ...((inv && inv.oeRefs) || [])])], p.brand);
   const A = fxApps(p.applications);
   return `${R.length ? `<div class="fx-sec"><h4>${tr2('Referencias cruzadas (OE)', 'Cross references (OE)')} <em>${R.length}</em></h4><div class="fx-tags">${R.map(r => `<span>${esc(r)}</span>`).join('')}</div></div>` : ''}
   ${fxOtrosConMismoCodigo(p)}
