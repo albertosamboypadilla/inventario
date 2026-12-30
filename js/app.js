@@ -494,6 +494,7 @@ const SYNC_CLIENT_ID = Math.random().toString(36).slice(2) + Date.now().toString
 let syncPendingCount = 0;
 function setSyncStatus(state, extra){
   const el = document.getElementById('cloudSyncBadge');
+  if(el && esCliente()){ el.style.display = 'none'; return; }   // aviso interno: al cliente no le dice nada
   if(!el) return;
   const map = {
     local:   ['💾 Solo en este equipo — inicia sesión para ponerlo en línea', '#7a7a7a', 'Esta PC aún no guarda en línea. Inicia sesión (si ya se subió acceso.json) o, si eres administrador, haz clic para configurarlo.'],
