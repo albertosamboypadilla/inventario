@@ -734,7 +734,7 @@ function fxCabeza(p, inv, staff) {
     <div class="fx-info">
       <div class="fx-chips"><span class="fx-brand">${esc(p.brand || '')}</span>${est}</div>
       <h2 class="fx-title">${esc(p.title)}</h2>
-      <div class="fx-ref"><small>${tr2('Referencia', 'Reference')}</small><code>${esc(p.ref)}</code><button type="button" class="fx-copy" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(p.ref)}');this.textContent='✓'" aria-label="Copiar">⧉</button></div>
+      <div class="fx-ref"><small>SKU</small><code>${esc(p.ref)}</code><button type="button" class="fx-copy" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(p.ref)}');this.textContent='✓'" aria-label="Copiar">⧉</button></div>
       <div class="fx-datos">${dato(tr2('Fabricante', 'Maker'), p.marca)}${dato(tr2('Categoría', 'Category'), p.cat)}${dato(tr2('Empaque', 'Packaging'), p.pack)}${dato('OE', p.oe, 1)}${staff ? dato('GTIN', gt[0] || tr2('No asignado', 'Not assigned'), 1) : ''}</div>
     </div>
   </div>

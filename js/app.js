@@ -2741,6 +2741,7 @@ function attachAutoScan(el, isAuto, submit){
     codigoPorTeclado = true; const pTip = findProductByCode(code); codigoPorTeclado = false; if(!pTip) return;     // todavía no es un código válido
     // Escrito a mano: solo se registra solo si es el SKU o el GTIN exacto. Si coincide por código de
     // etiqueta (Zebra) o por referencia original, NO se registra solo: se avisa y hay que confirmar con Enter.
+    if(lastCodeMatch === 'oem'){ showToast(avisoSoloBuscar(code, pTip)); return; }
     if(lastCodeMatch === 'zebra' || lastCodeMatch === 'oem'){ showToast(`⚠ ${code} es ${lastCodeMatch === 'zebra' ? 'el código de etiqueta' : 'la referencia original'} de ${pTip.ref} — ${pTip.title}. Si es ese artículo, presiona Enter; si es otro, NO lo registres.`); return; }
     if(!longWait && codeHasLongerMatch(code)){ typedTimer = setTimeout(()=>typedCheck(true), 1000); return; } // puede que siga escribiendo
     fastCount = 0; pasted = false;
@@ -2802,8 +2803,8 @@ function setScanMode(mode){
   if(btnEl) btnEl.style.display = mode==='manual' ? '' : 'none';
   const scanEl = document.getElementById('scanInput');
   if(scanEl) scanEl.placeholder = mode==='manual'
-    ? 'Busca por referencia, SKU o GTIN...'
-    : 'Referencia, SKU o GTIN — escanea varias veces: suma automáticamente';
+    ? 'Busca por SKU, GTIN o código Zebra...'
+    : 'SKU, GTIN o código Zebra — escanea varias veces: suma automáticamente';
 }
 function manualRegisterFromInputs(){
   const codeEl = document.getElementById('scanInput');
@@ -3128,6 +3129,14 @@ function findProductByCode(code){
   if(oe.length > 1) lastCodeAmbiguous = oe;
   return null;
 }
+// Regla de Alberto (30-dic-2026): para CONTAR o RECIBIR solo valen los códigos propios del artículo
+// (SKU, GTIN o etiqueta Zebra). Una referencia cruzada (OE) la comparten varias piezas: sirve
+// únicamente para BUSCAR. Devuelve el aviso si el último código leído era una referencia cruzada.
+function avisoSoloBuscar(code, p){
+  const L = lastCodeMatch === 'oem' && p ? [p] : (lastCodeAmbiguous || []);
+  if(!L.length) return '';
+  return `⛔ NO se contó: ${code} es una referencia cruzada ${L.length === 1 ? 'del SKU ' + L[0].ref + ' — ' + L[0].title : 'de ' + L.length + ' artículos (' + L.slice(0,4).map(x=>x.ref).join(', ') + (L.length > 4 ? '…' : '') + ')'}. Solo sirve para buscar; para contar usa el SKU, el GTIN o la etiqueta Zebra.`;
+}
 // Escanear en Inventario YA NO suma el stock al toque — solo se va contando en la lista de
 // "esta área" (como Recepción de mercancía). El stock real recién se suma todo junto cuando
 // se presiona "Cerrar Entrada", y ahí mismo la lista queda vacía para el próximo tramo.
@@ -3135,6 +3144,8 @@ function registerScan(code, qty, decided){
   qty = Number(qty)||1;
   if(pendingLocAlert && !decided){ playErrorSound(); showToast('Primero elige qué hacer con el artículo de la alerta de ubicación.'); return; }
   const p = findProductByCode(code);
+  const soloBuscar = avisoSoloBuscar(code, p);
+  if(soloBuscar){ playErrorSound(); showToast(soloBuscar); return; }
   if(!p){ playErrorSound(); showToast(lastCodeAmbiguous ? `El número ${code} es referencia original de ${lastCodeAmbiguous.length} artículos (${lastCodeAmbiguous.slice(0,4).map(x=>x.ref).join(', ')}${lastCodeAmbiguous.length>4?'…':''}). Escanea el SKU o el GTIN.` : 'Código no encontrado en el catálogo: '+code); return; }
   const inv = getInv(p.ref);
   const area = activeArea();
@@ -3308,6 +3319,8 @@ function submitReceivingScan(code){
   const el = document.getElementById('receivingScanInput');
   if(el) el.value = '';
   const p = findProductByCode(code);
+  const soloBuscar = avisoSoloBuscar(code, p);
+  if(soloBuscar){ playErrorSound(); showToast(soloBuscar.replace('NO se contó', 'NO se agregó')); focusReceivingInput(); return; }
   if(!p){
     playErrorSound();
     showToast(lastCodeAmbiguous ? `El número ${code} es referencia original de ${lastCodeAmbiguous.length} artículos (${lastCodeAmbiguous.slice(0,4).map(x=>x.ref).join(', ')}). Escanea el SKU o el GTIN.` : `Código no encontrado: "${code}" — agrégalo primero en Inventario.`);

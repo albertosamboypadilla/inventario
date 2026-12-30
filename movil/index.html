@@ -354,7 +354,7 @@ function rebuildCodes(){
   CODE_MAP.forEach((ref, c)=>{ const n = normCode(c); if(n.length >= 5 && !NORM_MAP.has(n)) NORM_MAP.set(n, ref); });
   CODES_SORTED = Array.from(new Set([...CODE_MAP.keys(), ...OE_MAP.keys()])).sort();
 }
-let NORM_MAP = new Map(), OE_MAP = new Map(), lastAmbiguous = null;
+let NORM_MAP = new Map(), OE_MAP = new Map(), lastAmbiguous = null, lastOe = false;
 const normCode = c => String(c||'').toLowerCase().replace(/[\s.\-\/]/g,'');
 // Marcas conocidas del catálogo — para separar bien varios códigos "Marca<TAB>código" que
 // a veces quedan pegados en una sola línea al pegar desde Excel/PDF en "Referencias / artículo original".
@@ -385,11 +385,11 @@ function splitOeLines(text){
   return Array.from(new Set(out));
 }
 function findByCode(code){
-  const lc = String(code||'').trim().toLowerCase(); lastAmbiguous = null;
+  const lc = String(code||'').trim().toLowerCase(); lastAmbiguous = null; lastOe = false;
   const ref = CODE_MAP.get(lc) || (normCode(lc).length >= 5 ? NORM_MAP.get(normCode(lc)) : null);
   if(ref) return BY_REF[ref];
   const set = OE_MAP.get(lc) || OE_MAP.get(normCode(lc));
-  if(set && set.size === 1) return BY_REF[[...set][0]];
+  if(set && set.size === 1){ lastOe = true; return BY_REF[[...set][0]]; }
   if(set && set.size > 1) lastAmbiguous = [...set];
   return null;
 }
@@ -618,6 +618,8 @@ function handleCode(code, source){
   code = String(code||'').trim(); if(!code) return;
   const p = findByCode(code);
   if(currentTab === 'bus'){ $('inBus').value = code; doSearch(); setTimeout(()=>{ $('inBus').value = ''; }, 50); if(p){ beep(true); openDetail(p.ref); } else { beep(false); toast(lastAmbiguous ? `${code} es referencia original de varios artículos. Escanea el SKU o el GTIN.` : 'Código no encontrado: ' + code, 'bad'); } return; }
+  // Contar y recibir: solo SKU, GTIN o etiqueta Zebra. La referencia cruzada (OE) es solo para Buscar.
+  if(lastOe && p){ beep(false); toast(`⛔ NO se contó: ${code} es referencia cruzada del SKU ${p.ref}. Solo sirve para buscar; usa el SKU, el GTIN o la etiqueta Zebra.`, 'bad'); return; }
   if(!p){ beep(false); toast(lastAmbiguous ? `${code} es referencia original de ${lastAmbiguous.length} artículos (${lastAmbiguous.slice(0,3).join(', ')}…). Escanea el SKU o el GTIN.` : 'Código no encontrado: ' + code, 'bad'); return; }
   if(!isAdmin()){ beep(false); toast('Solo un administrador puede contar o recibir. Usa Buscar.', 'bad'); return; }
   const now = new Date();
@@ -792,6 +794,7 @@ function autoScan(el, submit){
     t = setTimeout(()=>{ if(fast >= 2) go(el.value.trim()); }, 150);
     typed = setTimeout(function check(longW){
       const c2 = el.value.trim(); if(c2.length < 3 || !findByCode(c2)) return;
+      if(lastOe && currentTab !== 'bus') return;   // referencia cruzada: no se registra sola
       if(!longW && hasLongerCode(c2)){ typed = setTimeout(()=>check(true), 1000); return; }
       go(c2);
     }, 700);
