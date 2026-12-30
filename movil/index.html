@@ -1076,19 +1076,21 @@ function setQty(kind, ref, n){
   else queue({t:'recvSet', ref, n});
 }
 let busShown = 40;
+// buscar sin importar acentos: "valvula" = "Válvula"
+const sinAcento = s => String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const skuN = x => String(x||'').toLowerCase().replace(/[\s.\-\/]/g,'');
 function doSearch(more){
   if(!more) busShown = 40;
   const q = $('inBus').value.trim().toLowerCase(); const out = $('listBus');
   const v = view(); const del = deletedSet(); const ic = (!isGuest() && v.meta && v.meta.internalCodes) || {};
-  const exact = q ? findByCode(q) : null; const words = q.split(/\s+/).filter(Boolean);
+  const exact = q ? findByCode(q) : null; const words = sinAcento(q).split(/\s+/).filter(Boolean);
   let res = [];
   const _sq = skuN(q), _nq = normCode(q);
   for(const p of PRODUCTS){
     if(del.has(p.ref)) continue;
     if(q && _sq.length >= 2 && skuN(p.ref).includes(_sq)){ res.push(p); continue; }
     if(words.length){ const rw = v.inv[p.ref];
-      const _k = p.title + '' + p.brand + '' + p.cat + '' + p.gtin; if(p._hayK !== _k){ p._hayK = _k; p._hay = (p.title + ' ' + p.ref + ' ' + p.brand + ' ' + p.cat + ' ' + p.gtin + ' ' + p.oe + ' ' + p.refs.join(' ') + ' ').toLowerCase(); p._hayN = normCode(p._hay); }
+      const _k = p.title + '' + p.brand + '' + p.cat + '' + p.gtin; if(p._hayK !== _k){ p._hayK = _k; p._hay = sinAcento(p.title + ' ' + p.ref + ' ' + p.brand + ' ' + p.cat + ' ' + p.gtin + ' ' + p.oe + ' ' + p.refs.join(' ') + ' '); p._hayN = normCode(p._hay); }
       const _dyn = ((ic[p.ref]||'') + (rw ? ' ' + (rw.gtin||'') + ' ' + (rw.altCodes||[]).join(' ') + ' ' + (rw.oeRefs||[]).join(' ') : '')).toLowerCase();
       const hay = _dyn ? p._hay + _dyn : p._hay;
       if(!words.every(w=>hay.includes(w))){ if(!(_nq.length >= 5 && (_dyn ? p._hayN + normCode(_dyn) : p._hayN).includes(_nq))) continue; } }

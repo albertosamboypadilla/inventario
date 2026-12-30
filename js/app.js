@@ -1665,14 +1665,33 @@ function searchRank(p, q){
   const inv = inventoryState[p.ref] || {};
   if((p.gtin||'').toLowerCase() === qClean || (inv.gtin||'').toLowerCase() === qClean || (inv.altCodes||[]).some(c=>String(c).toLowerCase() === qClean)) return 3;
   if(codeListHit(p.refsList, qClean, true)) return 4;
-  if(String(p.title||'').toLowerCase().startsWith(qClean)) return 5;
+  if(sinAcento(p.title).startsWith(sinAcento(qClean).trim())) return 5;
   return 6;
+}
+// (30-dic-2026) Buscar sin importar acentos ni mayúsculas: "valvula" = "Válvula" = "VÁLVULA".
+function sinAcento(s){ return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); }
+// Texto del artículo ya sin acentos; se guarda en el artículo para no recalcular 42 mil en cada tecla.
+function textoBusca(p, conMarca){
+  const k = p.title + '|' + p.ref + '|' + p.cat + '|' + p.brand + '|' + (p.applications||'');
+  if(p._tbK !== k){ p._tbK = k; p._tb = sinAcento(p.title + ' | ' + p.ref + ' | ' + p.cat); p._tbM = p._tb + sinAcento(' | ' + (p.brand||'') + ' | ' + (p.applications||'')); }
+  return conMarca ? p._tbM : p._tb;
+}
+// Todas las palabras tienen que aparecer, en cualquier orden ("freno valvula" también encuentra)
+function textoCoincide(p, q, conMarca){
+  const w = sinAcento(q).split(/\s+/).filter(Boolean); if(!w.length) return false;
+  const t = textoBusca(p, conMarca); return w.every(x=>t.includes(x));
 }
 const _skuCollator = new Intl.Collator('es', {numeric:true});
 function sortBySearch(list, q){
   if(!q) return list;
-  const rows = list.map(p=>({p, r: searchRank(p, q), l: normSku(p.ref).length, s: String(p.ref)}));
-  rows.sort((a, b)=> a.r - b.r || (a.r <= 2 ? a.l - b.l : 0) || _skuCollator.compare(a.s, b.s));
+  // (30-dic-2026) Pedido de Alberto: al buscar por nombre ("válvula"), lo que HAY sale arriba.
+  // Buscando por número, el SKU / código exacto sigue yendo primero.
+  const porNombre = !/\d/.test(q);
+  const rows = list.map(p=>{
+    const r = searchRank(p, q), n = Number(peekInv(p.ref).stock) || 0;
+    return {p, r, n, g: (r >= 5 || (porNombre && (r === 1 || r === 2))) ? 5 : r, l: normSku(p.ref).length, s: String(p.ref)};
+  });
+  rows.sort((a, b)=> a.g - b.g || (a.g >= 3 ? (b.n > 0) - (a.n > 0) : 0) || (a.g === 5 && a.n > 0 ? (b.r === 5) - (a.r === 5) || b.n - a.n : 0) || a.r - b.r || (a.r <= 2 ? a.l - b.l : 0) || _skuCollator.compare(a.s, b.s));
   return rows.map(x=>x.p);
 }
 // (10-dic-2026) Enlazar productos: si alguno de los resultados tiene productos enlazados
@@ -1798,7 +1817,7 @@ function getFilteredProducts(){
     if(!q) return true;
     if(_nq.length >= 2 && normSku(p.ref).includes(_nq)) return true;
     const inv = peekInv(p.ref);
-    if(p.title.toLowerCase().includes(q) || p.ref.toLowerCase().includes(q) || p.cat.toLowerCase().includes(q) || (p.gtin||'').toLowerCase().includes(q) || (inv.gtin||'').toLowerCase().includes(q)) return true;
+    if(textoCoincide(p, q, false) || (p.gtin||'').toLowerCase().includes(q) || (inv.gtin||'').toLowerCase().includes(q)) return true;
     if(inv.altCodes && inv.altCodes.some(c=>String(c).toLowerCase().includes(q))) return true;
     if(codeListHit(p.refsList, q, false)) return true;
     if(inv.altCodes && normCode(q).length >= 3 && inv.altCodes.some(c=>normCode(c).includes(normCode(q)))) return true;
@@ -3579,9 +3598,18 @@ function removeFromCount(ref, qtyToRemove){
 }
 
 /* ---------- Salida por venta (descuenta stock) ---------- */
-function deductStockForSale(code, qty){
+// Regla de Alberto (30-dic-2026): para ELIMINAR (venta / salida) solo valen el SKU o la etiqueta Zebra.
+// GTIN y referencia cruzada no descuentan. Devuelve {p} o {error}.
+function productoParaEliminar(code){
   const p = findProductByCode(code);
-  if(!p){ playErrorSound(); showToast('Código no encontrado: '+code); return null; }
+  if(p && (lastCodeMatch === 'sku' || lastCodeMatch === 'zebra')) return {p};
+  const L = p ? [p] : (lastCodeAmbiguous || []);
+  if(!L.length) return {error: 'Código no encontrado: ' + code};
+  return {error: `NO se eliminó: ${code} es ${lastCodeMatch === 'gtin' ? 'el GTIN' : 'una referencia cruzada'} de ${L.slice(0,4).map(x=>x.ref).join(', ')}${L.length > 4 ? '…' : ''}. Para eliminar escanea la etiqueta Zebra o pon el SKU.`};
+}
+function deductStockForSale(code, qty){
+  const {p, error} = productoParaEliminar(code);
+  if(!p){ playErrorSound(); showToast(error); return null; }
   const inv = getInv(p.ref);
   const finalQty = Math.min(qty, Number(inv.stock)||0);
   if(finalQty<=0){ playErrorSound(); showToast('Ese artículo no tiene stock disponible.'); return null; }
@@ -3641,9 +3669,9 @@ function quickSaleFromBar(){
   }
   if(!code) return;
   // paso 1: preparar
-  const p = findProductByCode(code);
+  const {p, error} = productoParaEliminar(code);
   codeEl.value = ''; codeEl.focus();
-  if(!p){ playErrorSound(); quickSalePending = null; quickSaleAviso('❌ Código no encontrado: <b>'+qsEsc(code)+'</b>', 'error'); return; }
+  if(!p){ playErrorSound(); quickSalePending = null; quickSaleAviso('❌ '+qsEsc(error), 'error'); return; }
   const stock = Number(getInv(p.ref).stock)||0;
   if(stock<=0){ playErrorSound(); quickSalePending = null; quickSaleAviso('⛔ <b>'+qsEsc(p.title)+'</b> ('+qsEsc(p.ref)+') no tiene stock.', 'error'); return; }
   quickSalePending = { code, ref: p.ref };
@@ -3720,9 +3748,8 @@ function renderCatalogCards(){
     if(!q) return true;
     if(_nq.length >= 2 && normSku(p.ref).includes(_nq)) return true;
     const inv = peekInv(p.ref);
-    if(p.title.toLowerCase().includes(q) || p.ref.toLowerCase().includes(q) ||
-      (inv.gtin||'').toLowerCase().includes(q) || (p.gtin||'').toLowerCase().includes(q) ||
-      (p.brand||'').toLowerCase().includes(q) || (p.applications||'').toLowerCase().includes(q)) return true;
+    if(textoCoincide(p, q, true) ||
+      (inv.gtin||'').toLowerCase().includes(q) || (p.gtin||'').toLowerCase().includes(q)) return true;
     if(Array.isArray(inv.altCodes) && inv.altCodes.some(c=>String(c).toLowerCase().includes(q))) return true;
     // (09-dic-2026) Se quita el cruce por código interno Zebra: es un correlativo de etiqueta
     // sin relación real con el artículo (ver nota igual en getFilteredProducts).
@@ -4469,7 +4496,7 @@ function linkPickerResultsHtml(ref){
     if(already.has(pr.ref)) return false;
     const inv2 = peekInv(pr.ref);
     if(nq.length>=2 && normSku(pr.ref).includes(nq)) return true;
-    if(pr.title.toLowerCase().includes(q) || pr.ref.toLowerCase().includes(q)) return true;
+    if(textoCoincide(pr, q, false)) return true;
     if((pr.gtin||'').toLowerCase().includes(q) || (inv2.gtin||'').toLowerCase().includes(q)) return true;
     if(inv2.altCodes && inv2.altCodes.some(c=>String(c).toLowerCase().includes(q))) return true;
     if(codeListHit(pr.refsList, q, false)) return true;
