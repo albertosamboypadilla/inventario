@@ -462,3 +462,13 @@ html.pro .fx-wrap--todo .art-section.fx-resalta { animation: fxResalta 1.6s ease
 .pd-visual:has(img[src*="pieza-por-pedido"])::before,
 .pro-pz-img:has(img[src*="pieza-por-pedido"])::before,
 .fx-img:has(img[src*="pieza-por-pedido"])::before{display:none;}
+/* Ficha de Eurotruck en vez de la foto (clientes) */
+html .product-visual:has(img[src*="/img/fichas/"]),
+html .pd-visual:has(img[src*="/img/fichas/"]),
+html .pro-pz-img:has(img[src*="/img/fichas/"]){height:auto!important;aspect-ratio:1!important;padding:0!important;}
+html .product-visual img[src*="/img/fichas/"],
+html .pd-visual img[src*="/img/fichas/"],
+html .pro-pz-img img[src*="/img/fichas/"]{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;padding:0!important;object-fit:cover!important;filter:none!important;mix-blend-mode:normal!important;}
+.product-visual:has(img[src*="/img/fichas/"])::before,
+.pd-visual:has(img[src*="/img/fichas/"])::before,
+.pro-pz-img:has(img[src*="/img/fichas/"])::before{display:none;}

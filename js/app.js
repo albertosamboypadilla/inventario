@@ -118,7 +118,9 @@ function fotoVista(p){
   try{
     if(currentUser) return img;
     if(!PUB_WEB && !serverConfigured()) return (window.FOTOS_INV && window.FOTOS_INV.has(p.ref)) ? img : FOTO_PEDIDO;   // aún no llega la existencia
-    return Number(peekInv(p.ref).stock) > 0 ? img : FOTO_PEDIDO;
+    if(!(Number(peekInv(p.ref).stock) > 0)) return FOTO_PEDIDO;
+    const fi = window.FICHAS && window.FICHAS[p.ref];   // ficha con logo y N.º original (se hace sola: fichas-piezas/automaticas)
+    return fi ? '/img/fichas/' + fi : img;
   }catch(e){ return img; }
 }
 const PORTAL_URL = 'https://partnerportal.dieseltechnic.com/es/search/results?start=0&length=25&sort_by=_score&desc=1';
