@@ -1376,16 +1376,20 @@ async function cargarPublicoWeb(){
 window.addEventListener('online', ()=>{ if(!serverConfigured()) cargarPublicoWeb(); });
 
 /* ---------- Artículos nuevos: su ficha viaja dentro del registro de inventario ---------- */
+// (30-dic-2026) Referencias pegadas de una tabla: "Scania<TAB>1505366 Scania<TAB>505366" -> ["Scania:1505366","Scania:505366"].
+// Solo cambia cómo se LEEN; lo guardado en el inventario no se toca.
+function separarRefs(t){ t = String(t == null ? '' : t); if(!t.includes('\t')) return [t]; const o = [...t.matchAll(/([A-Za-zÀ-ÿ]{2}[A-Za-zÀ-ÿ&'.\- ]*?)\t+\s*([^\t]+?)(?=\s+[A-Za-zÀ-ÿ]{2}[A-Za-zÀ-ÿ&'.\- ]*?\t|\s*$)/g)].map(m=>m[1].trim() + ':' + m[2].trim()); return o.length ? o : [t.replace(/\s+/g,' ').trim()]; }
+function refsLimpias(L){ return Array.isArray(L) ? [...new Set(L.flatMap(separarRefs))] : []; }
 function restoreCustomProducts(){
   for(const ref of Object.keys(inventoryState)){
     const row = inventoryState[ref];
     if(row && row.edit && PRODUCTS_BY_REF[ref]) applyArticleEdit(PRODUCTS_BY_REF[ref], row.edit);
-    if(row && Array.isArray(row.oeRefs) && PRODUCTS_BY_REF[ref]){ const pp = PRODUCTS_BY_REF[ref]; if(!pp._baseRefs) pp._baseRefs = (pp.refsList||[]).filter(r=>!row.oeRefs.includes(r)); pp.refsList = Array.from(new Set(pp._baseRefs.concat(row.oeRefs))); invalidarEquivalentes(); }
+    if(row && Array.isArray(row.oeRefs) && PRODUCTS_BY_REF[ref]){ const pp = PRODUCTS_BY_REF[ref]; if(!pp._baseRefs) pp._baseRefs = (pp.refsList||[]).filter(r=>!refsLimpias(row.oeRefs).includes(r)); pp.refsList = Array.from(new Set(pp._baseRefs.concat(refsLimpias(row.oeRefs)))); invalidarEquivalentes(); }
     if(!row || !row.product) continue;
     const pr = row.product;
     let p = PRODUCTS_BY_REF[ref];
     if(!p){
-      p = {ref, sku:ref, title:pr.title||ref, brand:pr.brand||'DT Spare Parts', cat:pr.cat||'Repuesto', pack:'1 PCS', gtin:pr.gtin||'', url:'', refsList:Array.from(new Set((pr.refs||[]).concat(row.oeRefs||[]))), _baseRefs:[], marca:MARCA_FIJA, img:pr.img||'', applications:pr.applications||'', sourceUrl:PORTAL_URL, _custom:true};
+      p = {ref, sku:ref, title:pr.title||ref, brand:pr.brand||'DT Spare Parts', cat:pr.cat||'Repuesto', pack:'1 PCS', gtin:pr.gtin||'', url:'', refsList:refsLimpias((pr.refs||[]).concat(row.oeRefs||[])), _baseRefs:[], marca:MARCA_FIJA, img:pr.img||'', applications:pr.applications||'', sourceUrl:PORTAL_URL, _custom:true};
       products.push(p); PRODUCTS_BY_REF[ref] = p;
     } else if(p._custom){
       Object.assign(p, {title:pr.title||ref, brand:pr.brand||p.brand, cat:pr.cat||p.cat, gtin:pr.gtin||'', img:pr.img||'', applications:pr.applications||''});
@@ -4061,14 +4065,14 @@ function splitCodes(text, kind){
   const pre = Array.from(new Set(parts.map(x=>x.trim()).filter(Boolean)));
   if(kind !== 'oe') return pre;
   const out = [];
-  pre.forEach(x=>out.push(...normalizarOeMulti(x)));
+  pre.forEach(y=>separarRefs(y).forEach(x=>out.push(...normalizarOeMulti(x))));
   const gtins = gtinsConocidos();
   const limpio = gtins.size ? out.filter(v=>!gtins.has(normCode(stripBrand(v)))) : out;
   return Array.from(new Set(limpio));
 }
 function readMultiCodes(listId){
   const list = document.getElementById(listId); if(!list) return [];
-  const out = []; list.querySelectorAll('input').forEach(i=>{ const v = i.value.trim().replace(/\s{2,}/g,' '); if(v && !out.some(x=>x.toLowerCase()===v.toLowerCase())) out.push(v); });
+  const out = []; list.querySelectorAll('input').forEach(i=>separarRefs(i.value.trim()).forEach(x=>{ const v = x.trim().replace(/\s{2,}/g,' '); if(v && !out.some(x=>x.toLowerCase()===v.toLowerCase())) out.push(v); }));
   return out;
 }
 function setMultiCodes(listId, kind, values){
@@ -4384,7 +4388,7 @@ function renderArticleDetail(){
       <h4>Números OE / del fabricante</h4>
       <p class="art-section-sub">Al buscar o escanear cualquiera de estos números aparece este artículo.</p>
       <div class="art-gtin-row">
-        ${(p.refsList||[]).length ? (p.refsList||[]).map(r=>{ const mine = (inv.oeRefs||[]).includes(r); return `<span class="gtin-chip${mine?' gtin-chip--removable':''}" ${mine?`title="Quitar" onclick="removeOeRef('${ref}', this.dataset.r)" data-r="${String(r).replace(/"/g,'&quot;')}"`:''}>${r}${mine?' ✕':''}</span>`; }).join('') : '<span class="gtin-chip">Sin referencia original</span>'}
+        ${(p.refsList||[]).length ? (p.refsList||[]).map(r=>{ const mine = refsLimpias(inv.oeRefs).includes(r); return `<span class="gtin-chip${mine?' gtin-chip--removable':''}" ${mine?`title="Quitar" onclick="removeOeRef('${ref}', this.dataset.r)" data-r="${String(r).replace(/"/g,'&quot;')}"`:''}>${r}${mine?' ✕':''}</span>`; }).join('') : '<span class="gtin-chip">Sin referencia original</span>'}
       </div>
       <div class="art-add-gtin-row">
         <input type="text" id="artAddOeInput" placeholder="Ej. Volvo 20514235 — varias separadas por coma">
@@ -4647,7 +4651,7 @@ function addOeRefFromInput(ref){
   const added = vals.filter(v=>!(p.refsList||[]).some(r=>String(r).toLowerCase()===v.toLowerCase()));
   inv.oeRefs = inv.oeRefs.concat(added);
   if(!p._baseRefs) p._baseRefs = (p.refsList||[]).slice();
-  p.refsList = Array.from(new Set(p._baseRefs.concat(inv.oeRefs)));
+  p.refsList = Array.from(new Set(p._baseRefs.concat(refsLimpias(inv.oeRefs))));
   invalidarEquivalentes();   // (12-dic-2026) cambió un número original: hay que rearmar los equivalentes
   if(inv.product){ inv.product.refs = (inv.product.refs||[]).concat(added.filter(a=>!(inv.product.refs||[]).includes(a))); }
   _codeIndex = null; saveInventory(); renderArticleDetail(); renderProducts();
@@ -4655,8 +4659,8 @@ function addOeRefFromInput(ref){
 }
 function removeOeRef(ref, r){
   const inv = getInv(ref); const p = PRODUCTS_BY_REF[ref];
-  inv.oeRefs = (inv.oeRefs||[]).filter(x=>x !== r);
-  if(inv.product && inv.product.refs) inv.product.refs = inv.product.refs.filter(x=>x !== r);
+  inv.oeRefs = refsLimpias(inv.oeRefs).filter(x=>x !== r);
+  if(inv.product && inv.product.refs) inv.product.refs = refsLimpias(inv.product.refs).filter(x=>x !== r);
   p.refsList = Array.from(new Set((p._baseRefs||[]).concat(inv.oeRefs)));
   invalidarEquivalentes();
   _codeIndex = null; saveInventory(); renderArticleDetail(); renderProducts(); showToast('Referencia quitada.');

@@ -341,7 +341,7 @@ function rebuildCodes(){
   const v = view(); const del = deletedSet();
   // artículos creados en la PC (la ficha viaja en el registro de inventario)
   if(isGuest()) Object.entries(PUB.nuevos || {}).forEach(([ref,pr])=>{ if(!BY_REF[ref]){ BY_REF[ref] = {ref, title:pr.title||ref, brand:pr.brand||'', cat:pr.cat||'', gtin:pr.gtin||'', refs:[], oe:'', img:pr.img||'', custom:true}; PRODUCTS.push(BY_REF[ref]); } });
-  Object.entries(v.inv).forEach(([ref,row])=>{ if(row && row.product && !BY_REF[ref]){ const pr = row.product; BY_REF[ref] = {ref, title:pr.title||ref, brand:pr.brand||'', cat:pr.cat||'', gtin:pr.gtin||'', refs:[...new Set((pr.refs||[]).concat(row.oeRefs||[]))], oe:'', img:pr.img||'', custom:true}; PRODUCTS.push(BY_REF[ref]); } });
+  Object.entries(v.inv).forEach(([ref,row])=>{ if(row && row.product && !BY_REF[ref]){ const pr = row.product; BY_REF[ref] = {ref, title:pr.title||ref, brand:pr.brand||'', cat:pr.cat||'', gtin:pr.gtin||'', refs:refsLimpias((pr.refs||[]).concat(row.oeRefs||[])), oe:'', img:pr.img||'', custom:true}; PRODUCTS.push(BY_REF[ref]); } });
   // cambios hechos con "Editar artículo" en la PC (nombre, marca, foto, GTIN…)
   Object.entries(v.inv).forEach(([ref,row])=>{ const p = BY_REF[ref]; if(row && row.edit && p){ const ed = row.edit; ['title','brand','cat','img','gtin'].forEach(k=>{ if(ed[k] !== undefined && ed[k] !== null && (k !== 'img' || ed[k])) p[k] = ed[k]; }); } });
   for(const p of PRODUCTS){ if(del.has(p.ref)) continue; add(p.ref, p.ref); }
@@ -350,7 +350,7 @@ function rebuildCodes(){
     add(p.gtin, p.ref); if(row){ add(row.gtin, p.ref); (row.altCodes||[]).forEach(c=>add(c, p.ref)); } (GTIN_ALT[p.ref]||[]).forEach(c=>add(c, p.ref)); }
   for(const p of PRODUCTS){ if(del.has(p.ref)) continue; add(ic[p.ref], p.ref); }   // 3) Zebra
   for(const p of PRODUCTS){ if(del.has(p.ref)) continue; const row = v.inv[p.ref];   // 4) referencia original
-    p.refs.forEach(c=>addOe(c, p.ref)); if(row) (row.oeRefs||[]).forEach(c=>addOe(c, p.ref)); }
+    p.refs.forEach(c=>addOe(c, p.ref)); if(row) refsLimpias(row.oeRefs).forEach(c=>addOe(c, p.ref)); }
   CODE_MAP.forEach((ref, c)=>{ const n = normCode(c); if(n.length >= 5 && !NORM_MAP.has(n)) NORM_MAP.set(n, ref); });
   CODES_SORTED = Array.from(new Set([...CODE_MAP.keys(), ...OE_MAP.keys()])).sort();
 }
@@ -1078,6 +1078,10 @@ function setQty(kind, ref, n){
 let busShown = 40;
 // buscar sin importar acentos: "valvula" = "Válvula"
 const sinAcento = s => String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+// (30-dic-2026) Referencias pegadas de una tabla: "Scania<TAB>1505366 Scania<TAB>505366" -> ["Scania:1505366","Scania:505366"].
+// Solo cambia cómo se LEEN; lo guardado en el inventario no se toca.
+function separarRefs(t){ t = String(t == null ? '' : t); if(!t.includes('\t')) return [t]; const o = [...t.matchAll(/([A-Za-zÀ-ÿ]{2}[A-Za-zÀ-ÿ&'.\- ]*?)\t+\s*([^\t]+?)(?=\s+[A-Za-zÀ-ÿ]{2}[A-Za-zÀ-ÿ&'.\- ]*?\t|\s*$)/g)].map(m=>m[1].trim() + ':' + m[2].trim()); return o.length ? o : [t.replace(/\s+/g,' ').trim()]; }
+function refsLimpias(L){ return Array.isArray(L) ? [...new Set(L.flatMap(separarRefs))] : []; }
 const skuN = x => String(x||'').toLowerCase().replace(/[\s.\-\/]/g,'');
 function doSearch(more){
   if(!more) busShown = 40;
@@ -1150,7 +1154,7 @@ function openDetail(ref){
       <tr><td>Código Zebra</td><td>${esc(ic[ref] || '—')}</td></tr>
       <tr><td>Códigos de barras</td><td>${codes.map(esc).join('<br>') || '—'}</td></tr>
       ${p.oe ? `<tr><td>OE</td><td>${esc(p.oe)}</td></tr>` : ''}
-      ${(()=>{ const all = [...new Set(p.refs.concat(row.oeRefs||[]))]; return all.length ? `<tr><td>Ref. / artículo original</td><td>${all.map(esc).join('<br>')}</td></tr>` : ''; })()}
+      ${(()=>{ const all = [...new Set(p.refs.concat(refsLimpias(row.oeRefs)))]; return all.length ? `<tr><td>Ref. / artículo original</td><td>${all.map(esc).join('<br>')}</td></tr>` : ''; })()}
     </table>
     ${isPrincipal() ? `<button class="pri big" id="edOpen" style="margin-top:12px">✏️ Editar artículo</button>
     <div class="pricebox" id="editBox" style="display:none"><div class="pbt">✏️ Editar artículo <span class="mut" style="font-weight:500">(solo tu usuario)</span></div>

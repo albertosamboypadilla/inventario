@@ -772,7 +772,7 @@ function fxOtrosConMismoCodigo(p) {
   } catch (e) { return ''; }
 }
 function fxRefs(p, inv) {
-  const R = soloMarcaMulti([...new Set([...(p.refsList || []), ...((inv && inv.oeRefs) || [])])], p.brand);
+  const R = soloMarcaMulti([...new Set([...(p.refsList || []), ...(typeof refsLimpias === 'function' ? refsLimpias(inv && inv.oeRefs) : ((inv && inv.oeRefs) || []))])], p.brand);
   const A = fxApps(p.applications);
   return `${R.length ? `<div class="fx-sec"><h4>${tr2('Referencias cruzadas (OE)', 'Cross references (OE)')} <em>${R.length}</em></h4><div class="fx-tags">${R.map(r => `<span>${esc(r)}</span>`).join('')}</div></div>` : ''}
   ${fxOtrosConMismoCodigo(p)}
