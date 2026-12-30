@@ -451,3 +451,14 @@ html.pro .fx-wrap--todo .art-section.fx-resalta { animation: fxResalta 1.6s ease
   html.pro .fx-wrap--todo .art-section.fx-resalta { animation: none; }
   html.pro .fx-pane { animation: none; }
 }
+
+/* (30-dic-2026) Sello de Eurotruck en la esquina de cada foto */
+.pro-pz-img{position:relative;}
+.product-visual::before,
+.pd-visual::before,
+.pro-pz-img::before,
+.fx-img::before{content:'';position:absolute;left:10px;bottom:10px;width:58px;height:46px;background:url('/img/logo-eurotruck-v1.webp') center/contain no-repeat;opacity:.9;pointer-events:none;z-index:2;}
+.product-visual:has(img[src*="pieza-por-pedido"])::before,
+.pd-visual:has(img[src*="pieza-por-pedido"])::before,
+.pro-pz-img:has(img[src*="pieza-por-pedido"])::before,
+.fx-img:has(img[src*="pieza-por-pedido"])::before{display:none;}

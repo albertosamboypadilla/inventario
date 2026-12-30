@@ -105,9 +105,21 @@ function dtImg(ref){
   // no en el nuestro; se enlaza directo a su sitio en vez de usar el patrón de DT Spare Parts.
   if (typeof JMANY_IMAGE_URLS !== 'undefined' && JMANY_IMAGE_URLS[ref]) return JMANY_IMAGE_URLS[ref];
   const f = PRODUCT_IMAGE_FILES[ref];
+  if(!f && window.FOTOS_INV && window.FOTOS_INV.has(ref)) return '/img/inv/' + ref + '.webp';   // copia propia y liviana de lo que hay en existencia
   if (f) return '/img/p/' + f;
   if (ref.indexOf('JM.') === 0) return ''; // sin foto disponible -> usa el ícono de respaldo (onerror)
   return `https://dieseltechnic.tiny.pictures/0355/${ref.replace(/\./g,'_')}_0.jpg?format=webp&width=420`;
+}
+// (30-dic-2026) Pedido de Alberto: el cliente (sin usuario) solo ve la foto de lo que HAY en existencia;
+// lo demás sale con el logo de Eurotruck. Con usuario se ven todas.
+const FOTO_PEDIDO = '/img/pieza-por-pedido-v1.webp';
+function fotoVista(p){
+  const img = (p && p.img) || '';
+  try{
+    if(currentUser) return img;
+    if(!PUB_WEB && !serverConfigured()) return (window.FOTOS_INV && window.FOTOS_INV.has(p.ref)) ? img : FOTO_PEDIDO;   // aún no llega la existencia
+    return Number(peekInv(p.ref).stock) > 0 ? img : FOTO_PEDIDO;
+  }catch(e){ return img; }
 }
 const PORTAL_URL = 'https://partnerportal.dieseltechnic.com/es/search/results?start=0&length=25&sort_by=_score&desc=1';
 function mkRefs(replaces){ return (replaces && replaces!=='—') ? [replaces] : []; }
@@ -1846,7 +1858,7 @@ function productCardHtml(p){
   const locLine = inv.location ? allLocationsLabel(inv) : tr('Sin asignar','Unassigned');
   return `
   <article class="product-card${_equivMarcados.has(p.ref) ? ' product-card--equiv' : ''}" data-ref="${p.ref}">
-    <div class="product-visual" onclick="event.stopPropagation();openZoom('${p.ref}')"><img src="${p.img}" alt="${p.title} — ${p.ref}" loading="lazy" onerror="this.src='img/mascota-rinoceronte.svg'"></div>
+    <div class="product-visual" onclick="event.stopPropagation();openZoom('${p.ref}')"><img src="${fotoVista(p)}" alt="${p.title} — ${p.ref}" loading="lazy" onerror="this.src='img/mascota-rinoceronte.svg'"></div>
     <div class="product-info">
       <!-- (12-dic-2026) Si esta tarjeta salió por compartir número original con lo que se buscó,
            se marca "⇄ Equivalente" para que no se confunda con el artículo que se pidió. -->
@@ -1961,7 +1973,7 @@ function openProductModal(ref){
   content.innerHTML = `
     <button class="modal-close" onclick="closeProductModal()" aria-label="Cerrar">✕</button>
     <div class="pd-top">
-      <div class="pd-visual" onclick="openZoom('${p.ref}')"><img src="${p.img}" alt="${p.title} — ${p.ref}" onerror="this.src='img/mascota-rinoceronte.svg'"></div>
+      <div class="pd-visual" onclick="openZoom('${p.ref}')"><img src="${fotoVista(p)}" alt="${p.title} — ${p.ref}" onerror="this.src='img/mascota-rinoceronte.svg'"></div>
       <div>
         <div class="product-marca-row"><span class="marca-badge">${p.marca}</span><b style="color:#92a5c4;font-size:.62rem;">${p.cat}</b></div>
         <h3 class="pd-title">${p.title}</h3>
@@ -2025,7 +2037,7 @@ function openZoom(ref){
   if(!p) return;
   const img = document.getElementById('zoomImage'), ov = document.getElementById('zoomOverlay');
   if(!_zoomEng) _zoomEng = etZoomEngine(img, ov);
-  img.src = p.img;
+  img.src = fotoVista(p);
   img.alt = p.title + ' — ' + p.ref;
   img.className = '';
   zoomLevel = 1; _zoomEng.reset();
@@ -5810,7 +5822,7 @@ function renderCart(){
     const p = PRODUCTS_BY_REF[c.ref];
     if(!p) return '';
     return `<div class="cart-line">
-      <img src="${p.img}" alt="${p.title}">
+      <img src="${fotoVista(p)}" alt="${p.title}">
       <div class="cart-line-info"><b>${p.title}</b><span>SKU ${p.sku}</span></div>
       <div class="qty-control">
         <button onclick="changeCartQty('${c.ref}',-1)">−</button><span>${c.qty}</span><button onclick="changeCartQty('${c.ref}',1)">+</button>
